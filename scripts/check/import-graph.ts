@@ -224,7 +224,9 @@ function extractCodeSpecifiers(fileName: string, source: string): ExtractedSpeci
   const info = ts.preProcessFile(source, true, true);
   const specifiers = [
     ...info.importedFiles.map(({ fileName: name }) => name),
-    ...info.referencedFiles.map(({ fileName: name }) => name),
+    ...info.referencedFiles.map(({ fileName: name }) =>
+      name.startsWith("./") || name.startsWith("../") ? name : `./${name}`,
+    ),
   ];
   return {
     specifiers,

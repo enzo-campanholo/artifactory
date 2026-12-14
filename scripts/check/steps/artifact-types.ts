@@ -84,8 +84,9 @@ function analyzeArtifactTypes(root: string): ArtifactTypesAnalysis {
     return { entries, parsed, ambientFiles: [], inputHash: fallbackHash() };
   }
 
-  const graph = buildImportGraph(root, repoFiles);
-  const repoSet = new Set(repoFiles);
+  const graphFiles = [...repoFiles, ...generatedTypes];
+  const graph = buildImportGraph(root, graphFiles);
+  const graphSet = new Set(graphFiles);
   const ambientFiles: string[] = [];
   const inputFiles = new Set<string>([
     "pnpm-lock.yaml",
@@ -97,6 +98,12 @@ function analyzeArtifactTypes(root: string): ArtifactTypesAnalysis {
   ]);
   let needsFallback = false;
 
+  for (const generated of generatedTypes) {
+    const deps = graph.transitive(generated);
+    if (deps.unresolved) needsFallback = true;
+    for (const dep of deps.files) inputFiles.add(dep);
+  }
+
   for (const absoluteFile of parsed.fileNames) {
     const rel = relative(root, absoluteFile).replaceAll("\\", "/");
     if (rel.startsWith("..")) {
@@ -106,6 +113,13 @@ function analyzeArtifactTypes(root: string): ArtifactTypesAnalysis {
     if (rel.startsWith(".astro/")) {
       ambientFiles.push(absoluteFile);
       inputFiles.add(rel);
+      if (graphSet.has(rel)) {
+        const deps = graph.transitive(rel);
+        if (deps.unresolved) needsFallback = true;
+        for (const dep of deps.files) inputFiles.add(dep);
+      } else {
+        needsFallback = true;
+      }
       continue;
     }
     let text: string | null = null;
@@ -117,7 +131,7 @@ function analyzeArtifactTypes(root: string): ArtifactTypesAnalysis {
     if (text === null || isAmbientOrScript(rel, text)) {
       ambientFiles.push(absoluteFile);
       inputFiles.add(rel);
-      if (repoSet.has(rel)) {
+      if (graphSet.has(rel)) {
         const deps = graph.transitive(rel);
         if (deps.unresolved) needsFallback = true;
         for (const dep of deps.files) inputFiles.add(dep);
@@ -126,7 +140,7 @@ function analyzeArtifactTypes(root: string): ArtifactTypesAnalysis {
   }
 
   for (const entry of entries) {
-    if (!repoSet.has(entry)) {
+    if (!graphSet.has(entry)) {
       needsFallback = true;
       continue;
     }

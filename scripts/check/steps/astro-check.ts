@@ -62,8 +62,9 @@ function analyzeAstroProgram(root: string): AstroProgramAnalysis {
     return { parsed, filesToCheck: [], ambientFiles: [], inputHash: fallbackHash() };
   }
 
-  const graph = buildImportGraph(root, repoFiles);
-  const repoSet = new Set(repoFiles);
+  const graphFiles = [...repoFiles, ...generatedTypes];
+  const graph = buildImportGraph(root, graphFiles);
+  const graphSet = new Set(graphFiles);
   const filesToCheck: string[] = [];
   const ambientFiles: string[] = [];
   const inputFiles = new Set<string>([
@@ -75,6 +76,12 @@ function analyzeAstroProgram(root: string): AstroProgramAnalysis {
   ]);
   let needsFallback = false;
 
+  for (const generated of generatedTypes) {
+    const deps = graph.transitive(generated);
+    if (deps.unresolved) needsFallback = true;
+    for (const dep of deps.files) inputFiles.add(dep);
+  }
+
   for (const absoluteFile of parsed.fileNames) {
     const rel = relative(root, absoluteFile).replaceAll("\\", "/");
     if (rel.startsWith("..")) {
@@ -84,6 +91,13 @@ function analyzeAstroProgram(root: string): AstroProgramAnalysis {
     if (rel.startsWith(".astro/")) {
       ambientFiles.push(absoluteFile);
       inputFiles.add(rel);
+      if (graphSet.has(rel)) {
+        const deps = graph.transitive(rel);
+        if (deps.unresolved) needsFallback = true;
+        for (const dep of deps.files) inputFiles.add(dep);
+      } else {
+        needsFallback = true;
+      }
       continue;
     }
     let text: string | null = null;
@@ -96,7 +110,7 @@ function analyzeAstroProgram(root: string): AstroProgramAnalysis {
     if (ambient) {
       ambientFiles.push(absoluteFile);
       inputFiles.add(rel);
-      if (repoSet.has(rel)) {
+      if (graphSet.has(rel)) {
         const deps = graph.transitive(rel);
         if (deps.unresolved) needsFallback = true;
         for (const dep of deps.files) inputFiles.add(dep);
@@ -105,7 +119,7 @@ function analyzeAstroProgram(root: string): AstroProgramAnalysis {
 
     if (rel.endsWith(".astro")) {
       filesToCheck.push(absoluteFile);
-      if (repoSet.has(rel)) {
+      if (graphSet.has(rel)) {
         const deps = graph.transitive(rel);
         if (deps.unresolved) needsFallback = true;
         for (const dep of deps.files) inputFiles.add(dep);
@@ -113,7 +127,7 @@ function analyzeAstroProgram(root: string): AstroProgramAnalysis {
         needsFallback = true;
       }
     } else if (!rel.endsWith(".d.ts") && codeExtension.test(rel)) {
-      if (!repoSet.has(rel)) {
+      if (!graphSet.has(rel)) {
         filesToCheck.push(absoluteFile);
         needsFallback = true;
       } else {

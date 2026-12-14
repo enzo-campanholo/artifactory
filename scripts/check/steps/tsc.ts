@@ -71,8 +71,9 @@ function projectInputs(root: string, project: string): string {
   );
   if (parsed.errors.length > 0) return fallback();
 
-  const graph = buildImportGraph(root, repoFiles);
-  const repoSet = new Set(repoFiles);
+  const graphFiles = [...repoFiles, ...generatedTypes];
+  const graph = buildImportGraph(root, graphFiles);
+  const graphSet = new Set(graphFiles);
   const files = new Set<string>([
     "pnpm-lock.yaml",
     "package.json",
@@ -80,17 +81,18 @@ function projectInputs(root: string, project: string): string {
     ...tsconfigFilesIn(repoFiles),
   ]);
   if (project === "tsconfig.json") {
-    for (const generated of generatedTypes) files.add(generated);
+    for (const generated of generatedTypes) {
+      files.add(generated);
+      const deps = graph.transitive(generated);
+      if (deps.unresolved) return fallback();
+      for (const dep of deps.files) files.add(dep);
+    }
   }
 
   for (const absoluteFile of parsed.fileNames) {
     const rel = relative(root, absoluteFile).replaceAll("\\", "/");
     if (rel.startsWith("..")) return fallback();
-    if (rel.startsWith(".astro/")) {
-      files.add(rel);
-      continue;
-    }
-    if (!repoSet.has(rel)) return fallback();
+    if (!graphSet.has(rel)) return fallback();
     const deps = graph.transitive(rel);
     if (deps.unresolved) return fallback();
     for (const dep of deps.files) files.add(dep);
