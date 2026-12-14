@@ -67,6 +67,10 @@ load_nix_env() {
     export PATH="$NIX_DEV_PATH:$PATH"
     export CHROME_PATH="$cached_chrome"
     export MINIFLARE_WORKERD_PATH="$cached_workerd"
+    # Keep NixOS child `bash -c` subshells from sourcing `/etc/set-environment` and clobbering PATH.
+    export IN_NIX_SHELL=impure
+    export __ETC_PROFILE_DONE=1
+    export __NIXOS_SET_ENVIRONMENT_DONE=1
   }
 
   if try_source_env; then
