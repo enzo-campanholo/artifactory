@@ -199,18 +199,15 @@ const publishedOn = (date: Date) => shortDate(date, "en", { timeZone: "UTC" });
 </html>
 
 <script>
-  import { httpLibraryTransport } from "./http-transports.ts";
-  import { keptLibraryTransport } from "./kept-state.ts";
   import "./library-revisit.ts";
-  import { memoryLibraryTransport, startLibraryStatuses } from "./library-statuses.ts";
   import { showRowStatuses } from "./library-row-statuses.ts";
+  import { startLibraryPage } from "./page-start.ts";
 
   const { buildId = "" } = document.documentElement.dataset;
-  const transport =
-    import.meta.env.PUBLIC_STATE_TRANSPORT === "http"
-      ? keptLibraryTransport(httpLibraryTransport())
-      : memoryLibraryTransport({ buildId, summaries: {} });
-  const statuses = startLibraryStatuses({ buildId, transport });
+  const statuses = startLibraryPage({
+    deployed: import.meta.env.PUBLIC_STATE_TRANSPORT === "http",
+    buildId,
+  });
   document.documentElement.dataset.storeStarted = "";
   showRowStatuses(statuses);
 </script>

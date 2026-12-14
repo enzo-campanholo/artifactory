@@ -2,7 +2,14 @@
 import { keptLibraryTransport, keptTransport } from "@artifactory/design-system/kept-state";
 import { memoryLibraryTransport } from "@artifactory/design-system/library-statuses";
 import { afterEach, expect, test } from "vitest";
-import { artifactId, checked, earlierAttempt, openPage, seededTransport } from "./seeded-page.ts";
+import {
+  artifactId,
+  checked,
+  earlierAttempt,
+  openArtifactPage,
+  openOwnersPage,
+  seededTransport,
+} from "./seeded-page.ts";
 
 const ownerMark = "artifactory-owner";
 const marked = () => localStorage.getItem(ownerMark) !== null;
@@ -63,7 +70,7 @@ test.each(["load fails", "signed out"] as const)(
 );
 
 test("answering on throwaway state leaves the device unmarked", async () => {
-  const store = openPage(seededTransport());
+  const store = openArtifactPage({ deployed: false, viewer: undefined }, seededTransport());
   await checked(store);
 
   await store.answers.save("capital", 2, "right");
@@ -76,7 +83,7 @@ test("signing out keeps the owner mark", async () => {
   const transport = seededTransport([earlierAttempt]);
   const libraryTransport = library();
   await keptLibraryTransport(libraryTransport).load();
-  const store = openPage(keptTransport(transport));
+  const store = openOwnersPage(transport);
   await checked(store);
   transport.forced.add("signed out");
   libraryTransport.forced.add("signed out");

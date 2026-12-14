@@ -1,3 +1,4 @@
+import { startArtifactPage } from "../src/page-start.ts";
 import type { SavedAttempt } from "../src/saved-state.ts";
 import type { Answer, NumericKey, Question } from "../src/scoring.ts";
 import { memoryTransport, startStore, type Store } from "../src/state.ts";
@@ -128,6 +129,18 @@ function seeded(attempts: SavedAttempt[] = []) {
   return memoryTransport({ contentHash, attempts });
 }
 
+function startUnanswered(): Store {
+  return startArtifactPage({
+    deployed: false,
+    viewer: undefined,
+    artifactId,
+    contentHash,
+    questions,
+  });
+}
+
+// The page's own start runs a local build on empty throwaway state, so the states that seed
+// attempts, force an outcome or start from answers start the store itself.
 function start(
   transport: Transport,
   pageQuestions = questions,
@@ -194,7 +207,7 @@ export const catalogStates = {
     about:
       "Checked with no attempts, as the page reads before its script runs: the questions are open, the contents offer to start with question 1 and the attempts history has none.",
     show() {
-      start(seeded());
+      startUnanswered();
     },
   },
   "model-answer-shown": {
@@ -202,7 +215,7 @@ export const catalogStates = {
     about:
       "The owner typed a number into the numeric question without checking it, chose letters for two of the matching's three items, so its Check waits for the third, and wrote an answer to the self-checked question and opened its model answer. Nothing is saved until they check the number or the matching, or mark their answer.",
     async show() {
-      await checked(start(seeded()));
+      await checked(startUnanswered());
       typeNumber();
       chooseLetters([
         [twoPiR, 1],

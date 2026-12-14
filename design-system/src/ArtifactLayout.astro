@@ -80,25 +80,19 @@ const contentHash = createHash("sha256")
 </html>
 
 <script>
-  import { httpTransport } from "./http-transports.ts";
-  import { keptAttempts, keptTransport } from "./kept-state.ts";
+  import { startArtifactPage } from "./page-start.ts";
   import { questionsInDocument } from "./question-markers.ts";
-  import { memoryTransport, startStore } from "./state.ts";
 
   const { artifactId, contentHash, viewer } = document.documentElement.dataset;
   if (artifactId === undefined || contentHash === undefined) {
     throw new Error("The artifact layout wrote no data-artifact-id or data-content-hash");
   }
-  // A visitor's answers stay on the page: the state API would refuse them, and they aren't the owner's.
-  const http = import.meta.env.PUBLIC_STATE_TRANSPORT === "http" && viewer !== "visitor";
-  startStore({
+  startArtifactPage({
+    deployed: import.meta.env.PUBLIC_STATE_TRANSPORT === "http",
+    viewer: viewer === "owner" || viewer === "visitor" ? viewer : undefined,
     artifactId,
     contentHash,
     questions: questionsInDocument(),
-    transport: http
-      ? keptTransport(httpTransport())
-      : memoryTransport({ contentHash, attempts: [] }),
-    startFrom: http ? keptAttempts(artifactId) : [],
   });
   document.documentElement.dataset.storeStarted = "";
 </script>

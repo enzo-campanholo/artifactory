@@ -1,4 +1,6 @@
 import { expect, vi } from "vitest";
+import { keptTransport } from "@artifactory/design-system/kept-state";
+import { startArtifactPage } from "@artifactory/design-system/page-start";
 import type { SavedAttempt } from "@artifactory/design-system/saved-state";
 import type { Question } from "@artifactory/design-system/scoring";
 import {
@@ -19,13 +21,36 @@ export function seededTransport(attempts: SavedAttempt[] = []): MemoryTransport 
 export const capital: Question = { id: "capital", kind: "single-choice", key: 2 };
 export const river: Question = { id: "river", kind: "single-choice", key: 1 };
 const bridge: Question = { id: "bridge", kind: "single-choice", key: 4 };
+const pageQuestions = [capital, river, bridge];
 
+// The store itself over a seeded server, from any starting answers: no page's start gives it
+// either, so a test of how a page starts uses openArtifactPage.
 export function openPage(
   transport: Transport,
-  questions: Question[] = [capital, river, bridge],
+  questions: Question[] = pageQuestions,
   startFrom: SavedAttempt[] = [],
 ): Store {
   return startStore({ artifactId, contentHash, questions, transport, startFrom });
+}
+
+export function openArtifactPage(
+  {
+    deployed,
+    viewer,
+    questions = pageQuestions,
+  }: { deployed: boolean; viewer: "owner" | "visitor" | undefined; questions?: Question[] },
+  server: Transport,
+): Store {
+  return startArtifactPage({ deployed, viewer, artifactId, contentHash, questions }, server);
+}
+
+export function openOwnersPage(server: Transport, questions: Question[] = pageQuestions): Store {
+  return openArtifactPage({ deployed: true, viewer: "owner", questions }, server);
+}
+
+// This device loaded the artifact before, and kept these attempts.
+export async function keptFromAnEarlierLoad(attempts: SavedAttempt[]): Promise<void> {
+  await keptTransport(seededTransport(attempts)).load(artifactId);
 }
 
 // The check takes the server's state when the page asks for it, and returns it on release().

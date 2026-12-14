@@ -2,7 +2,6 @@
 import "@artifactory/design-system/state-notices";
 import {
   keptAttempts,
-  keptLibraryTransport,
   keptSummariesKey,
   keptTransport,
 } from "@artifactory/design-system/kept-state";
@@ -12,6 +11,7 @@ import {
   type LibraryStatuses,
 } from "@artifactory/design-system/library-statuses";
 import { showRowStatuses } from "@artifactory/design-system/library-row-statuses";
+import { startLibraryPage } from "@artifactory/design-system/page-start";
 import paintFromKeptCopy from "@artifactory/design-system/library-row-statuses-paint?raw";
 import type { SavedAttempt } from "@artifactory/design-system/saved-state";
 import type { Summary } from "@artifactory/design-system/scoring";
@@ -144,7 +144,7 @@ test("the statuses a load returns are kept on the device, and a sign-out forgets
   await keptTransport(memoryTransport({ contentHash: "orbits", attempts: [orbitsAttempt] })).load(
     "orbits01",
   );
-  const statuses = startLibraryStatuses({ buildId, transport: keptLibraryTransport(transport) });
+  const statuses = startLibraryPage({ deployed: true, buildId }, transport);
 
   await loaded(statuses);
   expect(JSON.parse(localStorage.getItem(keptSummariesKey) ?? "null")).toEqual({
@@ -164,10 +164,7 @@ test("statuses still load when the device can't keep them", async () => {
     throw new DOMException("The quota has been exceeded.", "QuotaExceededError");
   });
 
-  const statuses = startLibraryStatuses({
-    buildId,
-    transport: keptLibraryTransport(libraryTransport()),
-  });
+  const statuses = startLibraryPage({ deployed: true, buildId }, libraryTransport());
 
   await loaded(statuses);
   expect(statuses.summary("orbits01")).toEqual(inProgress);
