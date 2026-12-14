@@ -1,5 +1,6 @@
 import { runTool } from "../run-tool.ts";
 import { platformFailure, unexplainedExit, type Step } from "../step.ts";
+import { isCode } from "../unchanged-inputs.ts";
 
 interface KnipFinding {
   name: string;
@@ -18,7 +19,13 @@ const problemByType: Record<string, string> = {
 
 export const knip: Step = {
   name: "knip",
-  reads: () => true,
+  reads: (file) =>
+    !file.endsWith(".md") &&
+    !file.startsWith(".scratch/") &&
+    (isCode(file) ||
+      /\.(mdx|css|jsonc|ya?ml)$/.test(file) ||
+      file.startsWith(".github/") ||
+      file === "scripts/heavy"),
   async run(root) {
     const knipRun = await runTool(root, "knip", ["--reporter", "json", "--no-progress"]);
     if (!knipRun.stdout.startsWith("{")) return unexplainedExit("knip", "knip.ts", knipRun);

@@ -18,6 +18,7 @@ import type { Step } from "../step.ts";
 
 // A build answers in milliseconds, so one that takes this long for an option never returns.
 const timeoutSeconds = 5;
+const maxConcurrentStages = 4;
 
 // Each Stage's build runs on every option or example against the content as the built page holds
 // it, through the same module the page uses, so what passes here is what the page can show.
@@ -26,7 +27,20 @@ export const customBuildRuns: Step = {
   async run(root) {
     const stages = await stagesOnPages(root);
     const failures = buildInputFailures(root, stages);
-    for (const stage of stages) failures.push(...(await runStage(root, stage)));
+    const stageFailures: Failure[][] = Array.from({ length: stages.length }, () => []);
+    let nextIndex = 0;
+    const workerCount = Math.min(maxConcurrentStages, stages.length);
+    await Promise.all(
+      Array.from({ length: workerCount }, async () => {
+        while (nextIndex < stages.length) {
+          const index = nextIndex;
+          nextIndex += 1;
+          const stage = stages[index];
+          if (stage !== undefined) stageFailures[index] = await runStage(root, stage);
+        }
+      }),
+    );
+    for (const group of stageFailures) failures.push(...group);
     return failures;
   },
 };
