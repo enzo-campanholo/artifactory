@@ -15,7 +15,7 @@ Source: [the 2026-12-14 survey](../spec.md), stability item S1.
 - [x] Seam 2: `tests/worker/transports.test.ts`'s "a save to a question the artifact's question manifest doesn't have…" expects the new outcome (extend it; don't add a second test).
 - [x] Seam 3: a store test named after the behaviour, such as "a save refused because the artifact changed says the artifact was updated".
 - [x] `docs/agents/test-seams.md` › `tests/worker` names the new outcome in the transports' list.
-- [ ] `pnpm check` passes.
+- [x] `pnpm check` passes.
 
 Outside the design-system's visual work: no component, token or style changes, so no impeccable session is needed.
 
@@ -33,4 +33,4 @@ A design question that doesn't block this ticket: whether such an answer should 
 
 **Tests:** seam 2's "a save to a question the artifact's question manifest doesn't have…" now expects `artifact changed` (renamed "…is refused because the artifact changed"); seam 3 gains "a save refused because the artifact changed says the artifact was updated, and the answer stays not saved" in `tests/store/store.test.ts`. Both failed before the fix. `docs/agents/test-seams.md` › `tests/worker` and `CODING_STANDARDS.md` › seam 2's outcome list name the new outcome. Nothing removed.
 
-**Validation:** `vitest run tests/store tests/worker` passed (252 tests); `tsc` on the platform, Worker and Worker-test projects, ESLint and Prettier on the touched files passed. The full `pnpm check` runs once on the final HEAD after ticket 04; that ticket's closing comment records it, and this box is ticked then.
+**Validation:** `vitest run tests/store tests/worker` passed (252 tests); `tsc` on the platform, Worker and Worker-test projects, ESLint and Prettier on the touched files passed. The full `pnpm check` ran once, on the branch's final HEAD after ticket 04 (see its closing comment).

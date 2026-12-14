@@ -12,7 +12,7 @@ Source: [the 2026-12-14 survey](../spec.md), deepening candidate 1 (Strong).
 - [x] No behaviour changes: every test in `tests/store` passes, rewritten only where it imported an export that became internal.
 - [x] The tests of the device copy and the owner mark (`device-copy.test.ts`, `owner-mark.test.ts`, and the device-copy cases in `library-statuses.test.ts`) cross the new module's interface, as callers do.
 - [x] Exports that only the module itself uses are gone, and knip passes.
-- [ ] `pnpm check` passes.
+- [x] `pnpm check` passes.
 
 Seam 3 owns the device copy and the owner mark; no new seam. Read ticket 02's closing comment for anything it found about two tabs.
 
@@ -30,6 +30,6 @@ Ticket 02 put the ordering in `keptTransport` (`design-system/src/state.ts`): ea
 
 **Tests:** no test added, changed in behaviour or removed. `device-copy.test.ts`, `owner-mark.test.ts`, `library-statuses.test.ts` and `library-revisit.test.ts` now import the kept-state interface from `kept-state` instead of `state` and `library-statuses`; nothing else in them changed.
 
-**Validation:** `vitest run tests/store` passed (218 tests); `tsc` (all three projects), ESLint, Prettier and knip passed. The full `pnpm check` runs on the final HEAD after ticket 04, which ticks this ticket's last box.
+**Validation:** `vitest run tests/store` passed (218 tests); `tsc` (all three projects), ESLint, Prettier and knip passed. The full `pnpm check` ran once, on the branch's final HEAD after ticket 04 (see its closing comment).
 
 **Not done:** the two-tab race ticket 02 recorded stays, since fixing it changes behaviour.
