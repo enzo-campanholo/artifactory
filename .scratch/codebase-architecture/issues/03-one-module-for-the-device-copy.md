@@ -15,3 +15,9 @@ Source: [the 2026-12-14 survey](../spec.md), deepening candidate 1 (Strong).
 - [ ] `pnpm check` passes.
 
 Seam 3 owns the device copy and the owner mark; no new seam. Read ticket 02's closing comment for anything it found about two tabs.
+
+## Comments
+
+### 2026-12-14: from ticket 02
+
+Ticket 02 put the ordering in `keptTransport` (`design-system/src/state.ts`): each load on its way collects the answers that saves through the same transport confirm for its artifact, and adds them back to the attempts it keeps. Move it with the rest. The two-tab race it leaves, and a fix that would cover it, are in ticket 02's closing comment; that fix changes behaviour, so it stays out of this ticket.
