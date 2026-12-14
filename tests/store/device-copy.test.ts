@@ -1,7 +1,10 @@
 // @vitest-environment happy-dom
+import {
+  keptAttempts,
+  keptSummariesKey,
+  keptTransport,
+} from "@artifactory/design-system/kept-state";
 import type { SavedAttempt } from "@artifactory/design-system/saved-state";
-import { keptSummariesKey } from "@artifactory/design-system/library-statuses";
-import { keptAttempts, keptTransport } from "@artifactory/design-system/state";
 import { afterEach, expect, test, vi } from "vitest";
 import {
   artifactId,

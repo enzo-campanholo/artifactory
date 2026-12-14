@@ -1,6 +1,10 @@
-import { markOwner } from "./owner-mark.ts";
 import { numbered, type NumberedQuestion } from "./question-markers.ts";
-import type { ArtifactState, SavedAnswer, SavedAttempt } from "./saved-state.ts";
+import {
+  addToAttempts,
+  type ArtifactState,
+  type SavedAnswer,
+  type SavedAttempt,
+} from "./saved-state.ts";
 import {
   currentMark,
   summarize,
@@ -72,99 +76,6 @@ export function keepFresh({ load, retry }: { load: () => void; retry: () => void
   window.addEventListener("pageshow", (event) => {
     if (event.persisted) load();
   });
-}
-
-const keptPrefix = "artifactory:";
-export const keptKey = (name: string) => `${keptPrefix}${name}`;
-const keptAttemptsKey = (artifactId: string) => keptKey(`artifact-state:${artifactId}`);
-
-export function keeping(write: () => void): void {
-  try {
-    write();
-  } catch {
-    // Storage can be full or turned off, and then nothing is kept: an artifact page starts from no
-    // answers, and the Library paints its statuses after the load.
-  }
-}
-
-export function forgetKeptState(): void {
-  keeping(() => {
-    const keys = Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index));
-    // The prefix is reserved for kept state, which signing out clears.
-    for (const key of keys) if (key?.startsWith(keptPrefix)) localStorage.removeItem(key);
-  });
-}
-
-export function keptAttempts(artifactId: string): SavedAttempt[] {
-  try {
-    const kept: unknown = JSON.parse(localStorage.getItem(keptAttemptsKey(artifactId)) ?? "[]");
-    return Array.isArray(kept) ? (kept as SavedAttempt[]) : [];
-  } catch {
-    return [];
-  }
-}
-
-function keepAttempts(artifactId: string, attempts: SavedAttempt[]) {
-  keeping(() => {
-    localStorage.setItem(keptAttemptsKey(artifactId), JSON.stringify(attempts));
-  });
-}
-
-function addToAttempts(attempts: SavedAttempt[], attemptId: string, saved: SavedAnswer) {
-  let attempt = attempts.find(({ id }) => id === attemptId);
-  if (attempt === undefined) {
-    attempt = { id: attemptId, startedAt: saved.answeredAt, answers: [] };
-    attempts.push(attempt);
-  }
-  if (!attempt.answers.some(({ questionId }) => questionId === saved.questionId)) {
-    attempt.answers.push(saved);
-  }
-}
-
-interface LoadOnItsWay {
-  artifactId: string;
-  savedSince: { attemptId: string; saved: SavedAnswer }[];
-}
-
-export function keptTransport(transport: Transport): Transport {
-  // A load's attempts were read when it set out, so the answers saved while it was on its way go
-  // back into what it keeps.
-  const loadsOnTheirWay = new Set<LoadOnItsWay>();
-  return {
-    async load(artifactId) {
-      const onItsWay: LoadOnItsWay = { artifactId, savedSince: [] };
-      loadsOnTheirWay.add(onItsWay);
-      const loading = await transport.load(artifactId).finally(() => {
-        loadsOnTheirWay.delete(onItsWay);
-      });
-      if (loading.outcome === "loaded") {
-        markOwner();
-        const attempts = structuredClone(loading.state.attempts);
-        for (const { attemptId, saved } of onItsWay.savedSince) {
-          addToAttempts(attempts, attemptId, saved);
-        }
-        keepAttempts(artifactId, attempts);
-      }
-      if (loading.outcome === "signed out") forgetKeptState();
-      return loading;
-    },
-    async save(artifactId, attemptId, answer) {
-      const saving = await transport.save(artifactId, attemptId, answer);
-      if (saving.outcome === "saved" || saving.outcome === "already answered") {
-        markOwner();
-        for (const onItsWay of loadsOnTheirWay) {
-          if (onItsWay.artifactId === artifactId) {
-            onItsWay.savedSince.push({ attemptId, saved: saving.answer });
-          }
-        }
-        const attempts = keptAttempts(artifactId);
-        addToAttempts(attempts, attemptId, saving.answer);
-        keepAttempts(artifactId, attempts);
-      }
-      if (saving.outcome === "signed out") forgetKeptState();
-      return saving;
-    },
-  };
 }
 
 export interface PageAnswer {

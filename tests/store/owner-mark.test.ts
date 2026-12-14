@@ -1,9 +1,6 @@
 // @vitest-environment happy-dom
-import {
-  keptLibraryTransport,
-  memoryLibraryTransport,
-} from "@artifactory/design-system/library-statuses";
-import { keptTransport } from "@artifactory/design-system/state";
+import { keptLibraryTransport, keptTransport } from "@artifactory/design-system/kept-state";
+import { memoryLibraryTransport } from "@artifactory/design-system/library-statuses";
 import { afterEach, expect, test } from "vitest";
 import { artifactId, checked, earlierAttempt, openPage, seededTransport } from "./seeded-page.ts";
 

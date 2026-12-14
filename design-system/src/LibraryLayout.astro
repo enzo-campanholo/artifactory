@@ -9,7 +9,7 @@ import StateNotices from "./StateNotices.astro";
 import ThemeEye from "./ThemeEye.astro";
 import ThemeHead from "./ThemeHead.astro";
 import { shortDate } from "./dates.ts";
-import { keptSummariesKey } from "./library-statuses.ts";
+import { keptSummariesKey } from "./kept-state.ts";
 import paintRevisitFromKeptCopy from "./library-revisit-paint.js?raw";
 import paintRowStatusesFromKeptCopy from "./library-row-statuses-paint.js?raw";
 import { libraryQuestionsBlock } from "./question-markers.ts";
@@ -200,12 +200,9 @@ const publishedOn = (date: Date) => shortDate(date, "en", { timeZone: "UTC" });
 
 <script>
   import { httpLibraryTransport } from "./http-transports.ts";
+  import { keptLibraryTransport } from "./kept-state.ts";
   import "./library-revisit.ts";
-  import {
-    keptLibraryTransport,
-    memoryLibraryTransport,
-    startLibraryStatuses,
-  } from "./library-statuses.ts";
+  import { memoryLibraryTransport, startLibraryStatuses } from "./library-statuses.ts";
   import { showRowStatuses } from "./library-row-statuses.ts";
 
   const { buildId = "" } = document.documentElement.dataset;

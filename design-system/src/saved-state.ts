@@ -21,3 +21,18 @@ export interface LibrarySummaries {
 }
 
 export type QuestionManifest = Record<string, { contentHash: string; questions: Question[] }>;
+
+export function addToAttempts(
+  attempts: SavedAttempt[],
+  attemptId: string,
+  saved: SavedAnswer,
+): void {
+  let attempt = attempts.find(({ id }) => id === attemptId);
+  if (attempt === undefined) {
+    attempt = { id: attemptId, startedAt: saved.answeredAt, answers: [] };
+    attempts.push(attempt);
+  }
+  if (!attempt.answers.some(({ questionId }) => questionId === saved.questionId)) {
+    attempt.answers.push(saved);
+  }
+}

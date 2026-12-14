@@ -1,7 +1,6 @@
-import { markOwner } from "./owner-mark.ts";
 import type { LibrarySummaries } from "./saved-state.ts";
 import type { Summary } from "./scoring.ts";
-import { forgetKeptState, keepFresh, keeping, keptKey } from "./state.ts";
+import { keepFresh } from "./state.ts";
 import type { LibraryTransport } from "./transport.ts";
 
 type ForcedOutcome = "load fails" | "signed out" | "library updated";
@@ -25,23 +24,6 @@ export function memoryLibraryTransport(seed: LibrarySummaries): MemoryLibraryTra
         outcome: "loaded",
         state: { buildId, summaries: structuredClone(summaries) },
       });
-    },
-  };
-}
-
-export const keptSummariesKey = keptKey("library-summaries");
-
-export function keptLibraryTransport(transport: LibraryTransport): LibraryTransport {
-  return {
-    async load() {
-      const loading = await transport.load();
-      if (loading.outcome === "signed out") forgetKeptState();
-      if (loading.outcome !== "loaded") return loading;
-      markOwner();
-      keeping(() => {
-        localStorage.setItem(keptSummariesKey, JSON.stringify(loading.state.summaries));
-      });
-      return loading;
     },
   };
 }

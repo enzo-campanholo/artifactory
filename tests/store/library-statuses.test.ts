@@ -1,8 +1,12 @@
 // @vitest-environment happy-dom
 import "@artifactory/design-system/state-notices";
 import {
+  keptAttempts,
   keptLibraryTransport,
   keptSummariesKey,
+  keptTransport,
+} from "@artifactory/design-system/kept-state";
+import {
   memoryLibraryTransport,
   startLibraryStatuses,
   type LibraryStatuses,
@@ -12,7 +16,7 @@ import paintFromKeptCopy from "@artifactory/design-system/library-row-statuses-p
 import type { SavedAttempt } from "@artifactory/design-system/saved-state";
 import type { Summary } from "@artifactory/design-system/scoring";
 import type { Window as HappyWindow } from "happy-dom";
-import { keptAttempts, keptTransport, memoryTransport } from "@artifactory/design-system/state";
+import { memoryTransport } from "@artifactory/design-system/state";
 import { afterEach, expect, test, vi } from "vitest";
 
 const buildId = "5b7e2c90-1f4a-4d38-a6e1-0c9d8b7a6f52";

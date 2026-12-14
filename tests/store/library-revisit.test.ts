@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 import "@artifactory/design-system/library-revisit";
+import { keptSummariesKey } from "@artifactory/design-system/kept-state";
 import paintFromKeptCopy from "@artifactory/design-system/library-revisit-paint?raw";
 import {
-  keptSummariesKey,
   memoryLibraryTransport,
   startLibraryStatuses,
   type LibraryStatuses,
