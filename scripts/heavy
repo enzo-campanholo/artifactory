@@ -101,10 +101,30 @@ if load_nix_env; then
   if [[ ${1-} == --status ]]; then
     exec node scripts/heavy-command.ts "$@"
   fi
+  # Match `nix develop`'s private per-command temp directory so interrupted fixture runs leave no
+  # stale directories behind in `/tmp`.
+  heavy_tmp=$(mktemp -d "${TMPDIR:-/tmp}/artifactory-heavy.XXXXXX")
+  child_pid=""
+  forward_signal() {
+    if [[ -n $child_pid ]]; then
+      kill "-$1" "$child_pid" 2> /dev/null || true
+    fi
+  }
+  trap 'forward_signal INT' INT
+  trap 'forward_signal TERM' TERM
+  trap 'forward_signal HUP' HUP
+  trap 'rm -rf "$heavy_tmp"' EXIT
+  export TMPDIR="$heavy_tmp" TMP="$heavy_tmp" TEMP="$heavy_tmp" TEMPDIR="$heavy_tmp"
+
   case "${1-} ${2-}" in
-    "pnpm build" | "pnpm check" | "pnpm look") exec_in_scope "$@" ;;
-    *) exec_in_scope node scripts/heavy-command.ts "$@" ;;
+    "pnpm build" | "pnpm check" | "pnpm look") command=("$@") ;;
+    *) command=(node scripts/heavy-command.ts "$@") ;;
   esac
+  run_in_scope "${command[@]}" &
+  child_pid=$!
+  status=0
+  wait "$child_pid" || status=$?
+  exit "$status"
 fi
 
 case "${1-} ${2-}" in

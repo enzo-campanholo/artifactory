@@ -15,7 +15,7 @@ const remembered = 64;
 // typed lint reports.
 export const isCode = (file: string): boolean => /\.(astro|[cm]?[jt]sx?|json)$/.test(file);
 
-export function inputsFor(root: string, reads: Reads, includeGeneratedTypes = true): string {
+function inputsFor(root: string, reads: Reads, includeGeneratedTypes = true): string {
   const listed = execFileSync(
     "git",
     ["ls-files", "--cached", "--others", "--exclude-standard", "-z"],
@@ -46,7 +46,11 @@ export function inputsFor(root: string, reads: Reads, includeGeneratedTypes = tr
 
 // A step's result can change only with a file it reads, a dependency or Node itself. Git lists the
 // files; Astro's generated types are ignored by git, but the type checks read them.
-export function inputsOf(root: string, { reads, readsGeneratedTypes }: Step): string | undefined {
+export function inputsOf(
+  root: string,
+  { reads, inputs, readsGeneratedTypes }: Step,
+): string | undefined {
+  if (inputs !== undefined) return inputs(root);
   return reads === undefined ? undefined : inputsFor(root, reads, readsGeneratedTypes ?? true);
 }
 

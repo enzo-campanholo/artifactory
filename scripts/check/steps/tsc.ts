@@ -1,56 +1,33 @@
+import { dirname, join, relative } from "node:path";
+import ts from "typescript";
 import type { Failure } from "../../../src/check-failure.ts";
-import { runTool } from "../run-tool.ts";
+import {
+  buildImportGraph,
+  hashRepoFiles,
+  listGeneratedTypes,
+  listRepoFiles,
+  tsconfigFilesIn,
+} from "../import-graph.ts";
 import { matchLines } from "../match-lines.ts";
+import { runTool } from "../run-tool.ts";
 import { unexplainedExit, type Step } from "../step.ts";
-import { inputsFor, isCode, passedWithKey, rememberPassForKey } from "../unchanged-inputs.ts";
+import { isCode, passedWithKey, rememberPassForKey } from "../unchanged-inputs.ts";
 
 const diagnostic =
   /^(?<file>\S.*)\((?<line>\d+),(?<column>\d+)\): error (?<code>TS\d+): (?<message>.*)$/;
-
-type Reads = NonNullable<Step["reads"]>;
 
 interface ProjectConfig {
   readonly key: string;
   readonly project: string;
   readonly buildInfo: string;
   readonly skillSection: Failure["skillSection"];
-  readonly reads: Reads;
 }
-
-const isCatalogBuild = (file: string) => /^design-system\/catalog\/[^/]+\.build\.ts$/.test(file);
-
-const restrictedBuildReads: Reads = (file) =>
-  file === "tsconfig.builds.json" ||
-  file === "package.json" ||
-  file === "design-system/package.json" ||
-  file.endsWith(".d.ts") ||
-  (file.startsWith("artifacts/") && file.endsWith(".ts")) ||
-  ((file.startsWith("design-system/") || file.startsWith("src/")) && isCode(file));
-
-const workerReads: Reads = (file) =>
-  file === "worker/tsconfig.json" ||
-  file === "package.json" ||
-  file === "design-system/package.json" ||
-  file.endsWith(".d.ts") ||
-  ((file.startsWith("worker/") ||
-    file.startsWith("tests/worker/") ||
-    file.startsWith("design-system/") ||
-    file.startsWith("src/")) &&
-    isCode(file));
-
-const platformReads: Reads = (file) =>
-  isCode(file) &&
-  !file.startsWith("worker/") &&
-  !file.startsWith("tests/worker/") &&
-  !(file.startsWith("artifacts/") && file.endsWith(".ts")) &&
-  !isCatalogBuild(file);
 
 const restrictedBuildProject: ProjectConfig = {
   key: "tsc-builds",
   project: "tsconfig.builds.json",
   buildInfo: "node_modules/.cache/tsc/builds.tsbuildinfo",
   skillSection: "Custom builds",
-  reads: restrictedBuildReads,
 };
 
 // The Worker runs on Workers runtime types, which clash with the DOM and Node types the rest of the
@@ -62,17 +39,65 @@ const projects: readonly ProjectConfig[] = [
     project: "tsconfig.json",
     buildInfo: "node_modules/.cache/tsc/platform.tsbuildinfo",
     skillSection: "Platform changes",
-    reads: platformReads,
   },
   {
     key: "tsc-worker",
     project: "worker/tsconfig.json",
     buildInfo: "node_modules/.cache/tsc/worker.tsbuildinfo",
     skillSection: "Platform changes",
-    reads: workerReads,
   },
   restrictedBuildProject,
 ];
+
+function projectInputs(root: string, project: string): string {
+  const repoFiles = listRepoFiles(root);
+  const generatedTypes = listGeneratedTypes(root);
+  const fallback = () =>
+    hashRepoFiles(
+      root,
+      ["pnpm-lock.yaml", ...repoFiles.filter((file) => isCode(file)), ...generatedTypes],
+      [process.version, project, "fallback"],
+    );
+
+  const tsconfigPath = join(root, project);
+  const configFile = ts.readConfigFile(tsconfigPath, (path) => ts.sys.readFile(path));
+  if (configFile.error !== undefined) return fallback();
+  const parsed = ts.parseJsonConfigFileContent(
+    configFile.config,
+    ts.sys,
+    dirname(tsconfigPath),
+    undefined,
+    tsconfigPath,
+  );
+  if (parsed.errors.length > 0) return fallback();
+
+  const graph = buildImportGraph(root, repoFiles);
+  const repoSet = new Set(repoFiles);
+  const files = new Set<string>([
+    "pnpm-lock.yaml",
+    "package.json",
+    "design-system/package.json",
+    ...tsconfigFilesIn(repoFiles),
+  ]);
+  if (project === "tsconfig.json") {
+    for (const generated of generatedTypes) files.add(generated);
+  }
+
+  for (const absoluteFile of parsed.fileNames) {
+    const rel = relative(root, absoluteFile).replaceAll("\\", "/");
+    if (rel.startsWith("..")) return fallback();
+    if (rel.startsWith(".astro/")) {
+      files.add(rel);
+      continue;
+    }
+    if (!repoSet.has(rel)) return fallback();
+    const deps = graph.transitive(rel);
+    if (deps.unresolved) return fallback();
+    for (const dep of deps.files) files.add(dep);
+  }
+
+  return hashRepoFiles(root, [...files], [process.version, project]);
+}
 
 export const tsc: Step = {
   name: "tsc",
@@ -82,13 +107,13 @@ export const tsc: Step = {
 
 export const restrictedBuildTypes: Step = {
   name: "restricted build tsc",
-  reads: restrictedBuildReads,
+  inputs: (root) => projectInputs(root, restrictedBuildProject.project),
   run: (root) => checkProjects(root, [restrictedBuildProject]),
 };
 
 async function checkProject(root: string, config: ProjectConfig): Promise<Failure[]> {
-  const { key, project, buildInfo, skillSection, reads } = config;
-  const inputs = inputsFor(root, reads);
+  const { key, project, buildInfo, skillSection } = config;
+  const inputs = projectInputs(root, project);
   if (passedWithKey(root, key, inputs)) return [];
   const tscRun = await runTool(root, "tsc", [
     "--noEmit",
@@ -116,7 +141,7 @@ async function checkProject(root: string, config: ProjectConfig): Promise<Failur
   }));
   const failures =
     projectFailures.length > 0 ? projectFailures : unexplainedExit("tsc", project, tscRun);
-  if (failures.length === 0 && inputsFor(root, reads) === inputs) {
+  if (failures.length === 0 && projectInputs(root, project) === inputs) {
     rememberPassForKey(root, key, inputs);
   }
   return failures;

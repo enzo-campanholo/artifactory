@@ -1,11 +1,16 @@
-import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { buildImportGraph, type ImportGraph } from "./import-graph.ts";
+import {
+  buildImportGraph,
+  listGeneratedTypes,
+  listRepoFiles,
+  tsconfigFilesIn,
+  type ImportGraph,
+} from "./import-graph.ts";
 import { isRunnableTest, pathsUnreadByTests } from "./seams.ts";
 
-const cacheVersion = "v1";
+const cacheVersion = "v2";
 
 // Shared configuration and test-runner infrastructure: any change here invalidates every test file.
 const sharedGlobalFiles = new Set([
@@ -14,9 +19,6 @@ const sharedGlobalFiles = new Set([
   "design-system/package.json",
   "pnpm-workspace.yaml",
   "vitest.config.ts",
-  "tsconfig.json",
-  "worker/tsconfig.json",
-  "tsconfig.builds.json",
   "astro.config.ts",
   "scripts/access-keys.ts",
   "scripts/check/seams.ts",
@@ -52,8 +54,8 @@ const knownAreaFiles = new Set([
 ]);
 
 // Subprocess-focused check tests whose runtime inputs are strictly bounded to specific scripts and
-// configs (verified against their invocations). Any other test under `tests/check/` conservatively
-// depends on every platform file outside `tests/`.
+// configs (verified against their invocations). Any other test under `tests/check/` or
+// `tests/stepping/` conservatively depends on every platform file outside `tests/`.
 const targetedCheckScripts: Record<string, readonly string[]> = {
   "tests/check/heavy-commands.test.ts": [
     "scripts/heavy",
@@ -88,23 +90,9 @@ function isKnownAreaFile(file: string): boolean {
 }
 
 function listReadableFiles(root: string): string[] {
-  return execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "-z"], {
-    cwd: root,
-    encoding: "utf8",
-    maxBuffer: 32 * 1024 * 1024,
-  })
-    .split("\0")
-    .filter((file) => file !== "" && !pathsUnreadByTests.some((prefix) => file.startsWith(prefix)))
-    .sort();
-}
-
-function listGeneratedTypes(root: string): string[] {
-  const astroDir = join(root, ".astro");
-  if (!existsSync(astroDir)) return [];
-  return readdirSync(astroDir, { recursive: true, encoding: "utf8" })
-    .filter((file) => file.endsWith(".d.ts"))
-    .map((file) => `.astro/${file}`)
-    .sort();
+  return listRepoFiles(root).filter(
+    (file) => !pathsUnreadByTests.some((prefix) => file.startsWith(prefix)),
+  );
 }
 
 function transitiveAll(
@@ -163,10 +151,9 @@ export function computeTestKeys(root: string): {
     return hash.digest("hex");
   };
 
-  // Unmapped files are conservatively added to the global set so any new or unrecognized file
-  // invalidates every test.
+  // Unmapped files and every tsconfig anywhere in the repo invalidate every test.
   const unmappedFiles = repoFiles.filter((file) => !isKnownAreaFile(file));
-  const globalFiles = [...sharedGlobalFiles, ...unmappedFiles];
+  const globalFiles = [...sharedGlobalFiles, ...tsconfigFilesIn(repoFiles), ...unmappedFiles];
   const globalHash = createHash("sha256")
     .update(cacheVersion)
     .update("\0")
@@ -182,9 +169,6 @@ export function computeTestKeys(root: string): {
     .digest("hex");
 
   const allNonTestFiles = repoFiles.filter((file) => !file.startsWith("tests/"));
-  const platformAndDesignFiles = repoFiles.filter(
-    (file) => file.startsWith("src/") || file.startsWith("design-system/"),
-  );
   const workerAndMigrationsFiles = repoFiles.filter(
     (file) =>
       file.startsWith("worker/") ||
@@ -250,23 +234,6 @@ export function computeTestKeys(root: string): {
                 ]),
               )
               .digest("hex");
-    } else if (testFile.startsWith("tests/stepping/")) {
-      // Stepping tests build real Astro pages via `tests/stepping/built-page.ts`, which uses a
-      // dynamic `import()` on the built `dist/` bundle, so depend on all `src/` and `design-system/`
-      // files plus the fixture harness and the test's own static imports.
-      digest = testDeps.unresolved
-        ? allReadableHash
-        : createHash("sha256")
-            .update(globalHash)
-            .update("\0stepping\0")
-            .update(
-              hashFileList([
-                ...platformAndDesignFiles,
-                "tests/check/fixture-repo.ts",
-                ...testDeps.files,
-              ]),
-            )
-            .digest("hex");
     } else if (testFile in targetedCheckScripts) {
       const extraEntries = targetedCheckScripts[testFile] ?? [];
       const extraDeps = transitiveAll(graph, extraEntries, repoSet);
@@ -280,8 +247,9 @@ export function computeTestKeys(root: string): {
               .digest("hex");
     } else {
       // Fixture check tests (including `reporting`, `artifact-checks`, `valid-artifacts`,
-      // `browser-verification`, and any new test file) depend on every platform file outside
-      // `tests/` plus the fixture harness and their own imports.
+      // `browser-verification`, `tests/stepping/*` which runs `--artifacts-only`, and any new test
+      // file) depend on every platform file outside `tests/` plus the fixture harness and their
+      // own imports.
       digest = testDeps.unresolved
         ? allReadableHash
         : createHash("sha256")

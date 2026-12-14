@@ -1,4 +1,6 @@
-import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, posix } from "node:path";
 import ts from "typescript";
 
@@ -19,6 +21,10 @@ interface DirectEdges {
 }
 
 const codeExtensions = /\.(?:[cm]?[jt]sx?)$/;
+const scriptCandidateExtensions = /\.(?:[jt]sx?)$/;
+const ambientDeclaration = /\bdeclare\s+(?:global|module)\b/;
+const tsconfigPattern = /(?:^|\/)tsconfig[^/]*\.json$/;
+const ignoredConfigPrefixes = ["dist/", ".astro/", ".claude/", "node_modules/"];
 const extensionFallbacks = [
   ".ts",
   ".tsx",
@@ -51,6 +57,84 @@ const jsToTsMap: readonly [string, readonly string[]][] = [
 const dynamicCallHint = /\b(?:import|require)\s*\(/;
 const astroScriptBlock = /<script\b[^>]*>([\s\S]*?)<\/script>/gi;
 const cssImportPattern = /@import\s+(?:url\(\s*)?["']([^"']+)["']/g;
+
+export function listRepoFiles(root: string): string[] {
+  return execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "-z"], {
+    cwd: root,
+    encoding: "utf8",
+    maxBuffer: 32 * 1024 * 1024,
+  })
+    .split("\0")
+    .filter((file) => file !== "")
+    .sort();
+}
+
+export function listGeneratedTypes(root: string): string[] {
+  const astroDir = join(root, ".astro");
+  if (!existsSync(astroDir)) return [];
+  return readdirSync(astroDir, { recursive: true, encoding: "utf8" })
+    .filter((file) => file.endsWith(".d.ts"))
+    .map((file) => `.astro/${file}`)
+    .sort();
+}
+
+export function tsconfigFilesIn(repoFiles: readonly string[]): string[] {
+  return repoFiles.filter(
+    (file) =>
+      tsconfigPattern.test(file) &&
+      !ignoredConfigPrefixes.some((prefix) => file.startsWith(prefix)),
+  );
+}
+
+export function hashRepoFiles(
+  root: string,
+  files: readonly string[],
+  prefixParts: readonly string[] = [],
+): string {
+  const hash = createHash("sha256");
+  for (const part of prefixParts) {
+    hash.update(part);
+    hash.update("\0");
+  }
+  for (const file of [...new Set(files)].sort()) {
+    hash.update(`\0${file}\0`);
+    try {
+      hash.update(readFileSync(join(root, file)));
+    } catch (error) {
+      const { code } = error as NodeJS.ErrnoException;
+      if (code !== "ENOENT" && code !== "EISDIR") throw error;
+      hash.update(code);
+    }
+  }
+  return hash.digest("hex");
+}
+
+// TypeScript treats `.d.ts` files, files containing `declare global` / `declare module`, and
+// script files (`.ts`/`.tsx`/`.js`/`.jsx` with no top-level `import` or `export`) as contributing
+// global declarations to their project.
+export function isAmbientOrScript(fileName: string, source: string): boolean {
+  if (fileName.endsWith(".d.ts")) return true;
+  if (ambientDeclaration.test(source)) return true;
+  if (!scriptCandidateExtensions.test(fileName)) return false;
+  const sourceFile = ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, false);
+  for (const statement of sourceFile.statements) {
+    if (
+      ts.isImportDeclaration(statement) ||
+      ts.isImportEqualsDeclaration(statement) ||
+      ts.isExportDeclaration(statement) ||
+      ts.isExportAssignment(statement)
+    ) {
+      return false;
+    }
+    if (
+      ts.canHaveModifiers(statement) &&
+      ts.getModifiers(statement)?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword)
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
 
 function collectExportTargets(value: unknown, targets: string[]): void {
   if (typeof value === "string") {
@@ -85,8 +169,8 @@ function readDesignSystemExports(root: string): Map<string, string[]> | null {
   }
 }
 
-function hasTsconfigPaths(root: string): boolean {
-  for (const config of ["tsconfig.json", "worker/tsconfig.json", "tsconfig.builds.json"]) {
+function hasTsconfigPaths(root: string, repoFiles: readonly string[]): boolean {
+  for (const config of tsconfigFilesIn(repoFiles)) {
     try {
       const parsed = ts.readConfigFile(join(root, config), (path) => ts.sys.readFile(path));
       if (parsed.error !== undefined) return true;
@@ -130,10 +214,13 @@ function hasDynamicNonLiteralImport(fileName: string, source: string): boolean {
   return dynamic;
 }
 
-function extractCodeSpecifiers(
-  fileName: string,
-  source: string,
-): { specifiers: string[]; opaque: boolean } {
+interface ExtractedSpecifiers {
+  specifiers: string[];
+  unresolved: boolean;
+  dynamicImport: boolean;
+}
+
+function extractCodeSpecifiers(fileName: string, source: string): ExtractedSpecifiers {
   const info = ts.preProcessFile(source, true, true);
   const specifiers = [
     ...info.importedFiles.map(({ fileName: name }) => name),
@@ -141,14 +228,12 @@ function extractCodeSpecifiers(
   ];
   return {
     specifiers,
-    opaque: hasDynamicNonLiteralImport(fileName, source),
+    unresolved: false,
+    dynamicImport: hasDynamicNonLiteralImport(fileName, source),
   };
 }
 
-function extractAstroSpecifiers(
-  fileName: string,
-  source: string,
-): { specifiers: string[]; opaque: boolean } {
+function extractAstroSpecifiers(fileName: string, source: string): ExtractedSpecifiers {
   const blocks: string[] = [];
   const frontmatter = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(source);
   if (frontmatter?.[1] !== undefined) blocks.push(frontmatter[1]);
@@ -156,36 +241,108 @@ function extractAstroSpecifiers(
     if (match[1] !== undefined && match[1].trim() !== "") blocks.push(match[1]);
   }
   const specifiers: string[] = [];
-  let opaque = false;
+  let dynamicImport = false;
   for (const block of blocks) {
     const extracted = extractCodeSpecifiers(fileName, block);
     specifiers.push(...extracted.specifiers);
-    if (extracted.opaque) opaque = true;
+    if (extracted.dynamicImport) dynamicImport = true;
   }
-  return { specifiers, opaque };
+  return { specifiers, unresolved: false, dynamicImport };
 }
 
-function extractMdxSpecifiers(
-  fileName: string,
-  source: string,
-): { specifiers: string[]; opaque: boolean } {
+function isCompleteMdxEsmStatement(block: string): boolean {
+  if (/^\s*import\s+["'][^"']+["']\s*;?\s*$/.test(block)) return true;
+  if (/\bfrom\s+["'][^"']+["']\s*;?\s*$/.test(block)) {
+    let braceDepth = 0;
+    for (const ch of block) {
+      if (ch === "{") braceDepth += 1;
+      else if (ch === "}") braceDepth -= 1;
+    }
+    return braceDepth === 0;
+  }
+  if (
+    /^\s*export\s+(?:default|const|let|var|function|async\s+function|class|type|interface)\b/.test(
+      block,
+    )
+  ) {
+    let braceDepth = 0;
+    let parenDepth = 0;
+    for (const ch of block) {
+      if (ch === "{") braceDepth += 1;
+      else if (ch === "}") braceDepth -= 1;
+      else if (ch === "(") parenDepth += 1;
+      else if (ch === ")") parenDepth -= 1;
+    }
+    return (
+      braceDepth === 0 &&
+      parenDepth === 0 &&
+      (block.trimEnd().endsWith(";") || block.trimEnd().endsWith("}"))
+    );
+  }
+  return false;
+}
+
+function extractMdxSpecifiers(fileName: string, source: string): ExtractedSpecifiers {
   const body = source.replace(/^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/, "");
-  const importLines: string[] = [];
-  let inFence = false;
+  const blocks: string[] = [];
+  let collecting: string[] | null = null;
+  let fenceMarker: string | null = null;
+  let unresolved = false;
+  let dynamicImport = false;
+
   for (const line of body.split(/\r?\n/)) {
-    if (/^\s*```/.test(line)) {
-      inFence = !inFence;
+    const fence = /^\s*(`{3,}|~{3,})/.exec(line)?.[1];
+    if (fence !== undefined) {
+      if (fenceMarker === null) {
+        if (collecting !== null) {
+          unresolved = true;
+          collecting = null;
+        }
+        fenceMarker = fence.charAt(0);
+      } else if (fence.startsWith(fenceMarker)) {
+        fenceMarker = null;
+      }
       continue;
     }
-    if (!inFence && /^\s*(?:import|export)\b/.test(line)) {
-      importLines.push(line);
+    if (fenceMarker !== null) continue;
+
+    if (dynamicCallHint.test(line)) dynamicImport = true;
+
+    if (collecting !== null) {
+      if (line.trim() === "") {
+        unresolved = true;
+        collecting = null;
+        continue;
+      }
+      collecting.push(line);
+      const joined = collecting.join("\n");
+      if (isCompleteMdxEsmStatement(joined)) {
+        blocks.push(joined);
+        collecting = null;
+      }
+      continue;
+    }
+
+    if (/^\s*(?:import|export)\b/.test(line)) {
+      if (isCompleteMdxEsmStatement(line)) {
+        blocks.push(line);
+      } else {
+        collecting = [line];
+      }
     }
   }
-  if (importLines.length === 0) return { specifiers: [], opaque: false };
-  return extractCodeSpecifiers(fileName, importLines.join("\n"));
+
+  if (collecting !== null) unresolved = true;
+  if (blocks.length === 0) return { specifiers: [], unresolved, dynamicImport };
+  const extracted = extractCodeSpecifiers(fileName, blocks.join("\n"));
+  return {
+    specifiers: extracted.specifiers,
+    unresolved: unresolved || extracted.unresolved,
+    dynamicImport: dynamicImport || extracted.dynamicImport,
+  };
 }
 
-function extractCssSpecifiers(source: string): { specifiers: string[]; opaque: boolean } {
+function extractCssSpecifiers(source: string): ExtractedSpecifiers {
   const specifiers: string[] = [];
   for (const match of source.matchAll(cssImportPattern)) {
     const target = match[1];
@@ -193,13 +350,13 @@ function extractCssSpecifiers(source: string): { specifiers: string[]; opaque: b
       specifiers.push(target);
     }
   }
-  return { specifiers, opaque: false };
+  return { specifiers, unresolved: false, dynamicImport: false };
 }
 
 export function buildImportGraph(root: string, repoFiles: readonly string[]): ImportGraph {
   const repoSet = new Set(repoFiles);
   const designSystemExports = readDesignSystemExports(root);
-  const usesTsconfigPaths = hasTsconfigPaths(root);
+  const usesTsconfigPaths = hasTsconfigPaths(root, repoFiles);
   const directCache = new Map<string, DirectEdges>();
   const transitiveCache = new Map<string, ModuleDependencies>();
 
@@ -236,7 +393,7 @@ export function buildImportGraph(root: string, repoFiles: readonly string[]): Im
       return missing;
     }
 
-    let extracted: { specifiers: string[]; opaque: boolean };
+    let extracted: ExtractedSpecifiers;
     if (codeExtensions.test(file)) {
       extracted = extractCodeSpecifiers(file, source);
     } else if (file.endsWith(".astro")) {
@@ -252,8 +409,8 @@ export function buildImportGraph(root: string, repoFiles: readonly string[]): Im
     }
 
     const targets = new Set<string>();
-    let unresolved = false;
-    const dynamicImport = extracted.opaque;
+    let unresolved = extracted.unresolved;
+    const dynamicImport = extracted.dynamicImport;
     for (const rawSpecifier of extracted.specifiers) {
       const specifier = rawSpecifier.replace(/\?.*$/, "");
       if (specifier.startsWith("./") || specifier.startsWith("../")) {

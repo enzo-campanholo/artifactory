@@ -1,9 +1,14 @@
-import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync } from "node:fs";
+import { lstatSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { atomicJson, readJson } from "../../heavy-state.ts";
-import { buildImportGraph } from "../import-graph.ts";
+import {
+  buildImportGraph,
+  isAmbientOrScript,
+  listGeneratedTypes,
+  listRepoFiles,
+  tsconfigFilesIn,
+} from "../import-graph.ts";
 import { runTool } from "../run-tool.ts";
 import { platformFailure, unexplainedExit, type Step } from "../step.ts";
 import { isCode } from "../unchanged-inputs.ts";
@@ -15,22 +20,18 @@ interface EslintResult {
 
 type TsProject = "platform" | "worker" | "builds";
 
-const cacheVersion = "v1";
+const cacheVersion = "v2";
 const maxCachedEntries = 2048;
 const ignoredPrefixes = ["dist/", ".astro/", ".claude/", "artifacts/", "sources/", "node_modules/"];
 const lintableExtension = /\.(?:astro|[cm]?[jt]sx?)$/;
 const catalogBuildPattern = /^design-system\/catalog\/[^/]+\.build\.ts$/;
-const ambientDeclaration = /\bdeclare\s+(?:global|module)\b/;
 const globalAugmentation = /\bdeclare\s+global\b/;
 const astroTypeReference = /astro:|\bAstro\b|\bApp\b|import\.meta\.env/;
-const globalConfigFiles = [
+const baseGlobalConfigFiles = [
   "pnpm-lock.yaml",
   "eslint.config.ts",
   "package.json",
   "design-system/package.json",
-  "tsconfig.json",
-  "tsconfig.builds.json",
-  "worker/tsconfig.json",
 ];
 
 function isIgnored(file: string): boolean {
@@ -41,26 +42,6 @@ function projectOf(file: string): TsProject {
   if (catalogBuildPattern.test(file)) return "builds";
   if (file.startsWith("worker/") || file.startsWith("tests/worker/")) return "worker";
   return "platform";
-}
-
-function listRepoFiles(root: string): string[] {
-  return execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "-z"], {
-    cwd: root,
-    encoding: "utf8",
-    maxBuffer: 32 * 1024 * 1024,
-  })
-    .split("\0")
-    .filter((file) => file !== "")
-    .sort();
-}
-
-function listGeneratedTypes(root: string): string[] {
-  const astroDir = join(root, ".astro");
-  if (!existsSync(astroDir)) return [];
-  return readdirSync(astroDir, { recursive: true, encoding: "utf8" })
-    .filter((file) => file.endsWith(".d.ts"))
-    .map((file) => `.astro/${file}`)
-    .sort();
 }
 
 function computeFileKeys(root: string): {
@@ -109,12 +90,14 @@ function computeFileKeys(root: string): {
     return hash.digest("hex");
   };
 
+  // Every tsconfig anywhere (including nested ones like tests/worker/tsconfig.json that
+  // projectService picks up as nearest config) feeds the global cache key.
   const globalHash = createHash("sha256")
     .update(cacheVersion)
     .update("\0")
     .update(process.version)
     .update("\0")
-    .update(hashFileList(globalConfigFiles))
+    .update(hashFileList([...baseGlobalConfigFiles, ...tsconfigFilesIn(repoFiles)]))
     .digest("hex");
 
   const lintableFiles = repoFiles.filter(
@@ -157,7 +140,7 @@ function computeFileKeys(root: string): {
       ambientFiles[project].push(file);
     } else if (lintableExtension.test(file)) {
       const text = readText(file);
-      if (text !== null && ambientDeclaration.test(text)) {
+      if (text === null || isAmbientOrScript(file, text)) {
         ambientFiles[project].push(file);
       }
     }

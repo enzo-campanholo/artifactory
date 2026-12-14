@@ -1,5 +1,7 @@
-import { lstatSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, lstatSync, readFileSync, statSync } from "node:fs";
+import { join, posix } from "node:path";
+import ts from "typescript";
+import { buildImportGraph, hashRepoFiles, listRepoFiles } from "../import-graph.ts";
 import { runTool } from "../run-tool.ts";
 import { platformFailure, unexplainedExit, type Step } from "../step.ts";
 
@@ -55,13 +57,81 @@ function ownsCache(root: string): boolean {
   }
 }
 
+function localPluginPaths(
+  root: string,
+  configSource: string,
+): { files: string[]; opaque: boolean } {
+  const sourceFile = ts.createSourceFile(
+    "prettier.config.ts",
+    configSource,
+    ts.ScriptTarget.Latest,
+    false,
+  );
+  const files: string[] = [];
+  let opaque = false;
+  const visit = (node: ts.Node): void => {
+    if (
+      ts.isStringLiteralLike(node) &&
+      (node.text.startsWith("./") || node.text.startsWith("../"))
+    ) {
+      const normalized = posix.normalize(node.text);
+      if (normalized.startsWith("..") || !existsSync(join(root, normalized))) {
+        opaque = true;
+      } else {
+        files.push(normalized);
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sourceFile);
+  return { files, opaque };
+}
+
+// Prettier's own `--cache` does not hash plugin code, so incorporate `pnpm-lock.yaml`,
+// `prettier.config.ts`, and any local plugins or modules it loads into the cache filename.
+function configCacheKey(root: string): string | null {
+  const configPath = join(root, "prettier.config.ts");
+  let configSource: string;
+  try {
+    configSource = readFileSync(configPath, "utf8");
+  } catch {
+    return null;
+  }
+  const repoFiles = listRepoFiles(root);
+  const graph = buildImportGraph(root, repoFiles);
+  const configDeps = graph.transitive("prettier.config.ts");
+  if (configDeps.unresolved || configDeps.dynamicImport) return null;
+
+  const plugins = localPluginPaths(root, configSource);
+  if (plugins.opaque) return null;
+  const allFiles = new Set<string>([
+    "pnpm-lock.yaml",
+    "package.json",
+    "prettier.config.ts",
+    ...configDeps.files,
+  ]);
+  for (const pluginFile of plugins.files) {
+    allFiles.add(pluginFile);
+    if (repoFiles.includes(pluginFile)) {
+      const pluginDeps = graph.transitive(pluginFile);
+      if (pluginDeps.unresolved || pluginDeps.dynamicImport) return null;
+      for (const dep of pluginDeps.files) allFiles.add(dep);
+    }
+  }
+  return hashRepoFiles(root, [...allFiles], [process.version, "prettier-v1"]).slice(0, 16);
+}
+
 function cacheLocation(root: string): string | null {
-  if (ownsCache(root)) return "node_modules/.cache/prettier/cache";
+  const key = configCacheKey(root);
+  if (key === null) return null;
+  if (ownsCache(root)) return `node_modules/.cache/prettier/cache-${key}`;
   // Fixture repos symlink `node_modules/.cache` to a shared folder but own their `.git/` directory,
   // so storing Prettier's content cache there avoids cross-worker races while speeding up repeated
   // checks in the same fixture repo.
   try {
-    if (lstatSync(join(root, ".git")).isDirectory()) return ".git/artifactory-prettier-cache";
+    if (lstatSync(join(root, ".git")).isDirectory()) {
+      return `.git/artifactory-prettier-cache-${key}`;
+    }
   } catch {
     // Worktrees have a `.git` file, not a directory; skip caching if `.cache` is symlinked.
   }
