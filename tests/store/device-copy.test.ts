@@ -237,6 +237,33 @@ test("the answers each load and save return are kept on the device, and the next
   expect(keptAttempts(artifactId)).toEqual(await savedAttempts(transport));
 });
 
+test("a load that set out before a save and answers after it keeps the saved answer on the device, and the next page starts with it", async () => {
+  const transport = seededTransport([riverAnswered]);
+  const { held, release } = heldCheck(transport);
+  const store = openPage(keptTransport(held));
+
+  await store.answers.save("capital", 1, "wrong");
+  release();
+  await checked(store);
+
+  expect(keptAttempts(artifactId)).toEqual(await savedAttempts(transport));
+  const reopened = openPage(keptTransport(transport), undefined, keptAttempts(artifactId));
+  expect(reopened.answers.get("capital")).toEqual({ response: 1, mark: "wrong", status: "saved" });
+});
+
+test("a load with no save on its way replaces the copy, so answers the server no longer has leave it", async () => {
+  const copied: SavedAttempt = {
+    ...riverAnswered,
+    answers: [...riverAnswered.answers, capitalAnswered],
+  };
+  await keptTransport(seededTransport([copied])).load(artifactId);
+  const store = openPage(keptTransport(seededTransport([riverAnswered])), undefined, [copied]);
+
+  await checked(store);
+
+  expect(keptAttempts(artifactId)).toEqual([riverAnswered]);
+});
+
 test("a device with no copy of an artifact starts it from no answers", () => {
   expect(keptAttempts(artifactId)).toEqual([]);
 });
