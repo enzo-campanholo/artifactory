@@ -1858,14 +1858,18 @@ describe("a repo of valid artifacts, one renamed twice and back, and two just sc
     });
     await commitArtifacts(repo);
     await succeeds(repo.run("pnpm", ["rename", "derivadas", "derivada"]));
-    await succeeds(repo.run("pnpm", ["rename", "derivada", "calculo-de-derivadas"]));
-    await succeeds(repo.run("pnpm", ["rename", "calculo-de-derivadas", "derivada"]));
+    await succeeds(
+      repo.run(process.execPath, ["scripts/rename.ts", "derivada", "calculo-de-derivadas"]),
+    );
+    await succeeds(
+      repo.run(process.execPath, ["scripts/rename.ts", "calculo-de-derivadas", "derivada"]),
+    );
     // pnpm new stamps the owner's day in São Paulo, whatever the machine's time zone.
     today = new Date(new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" }));
     scaffolds = [
       await repo.run("pnpm", ["new", "termodinamica", "--subject", "Física", "--lang", "pt-BR"]),
-      await repo.run("pnpm", [
-        "new",
+      await repo.run(process.execPath, [
+        "scripts/new.ts",
         "krebs-cycle",
         "--subject",
         "Bioquímica",
@@ -1875,8 +1879,22 @@ describe("a repo of valid artifacts, one renamed twice and back, and two just sc
       ]),
     ];
     refusals = [
-      await repo.run("pnpm", ["new", "termodinamica", "--subject", "Física", "--lang", "pt-BR"]),
-      await repo.run("pnpm", ["new", "entropia", "--subject", "fisica", "--lang", "pt-BR"]),
+      await repo.run(process.execPath, [
+        "scripts/new.ts",
+        "termodinamica",
+        "--subject",
+        "Física",
+        "--lang",
+        "pt-BR",
+      ]),
+      await repo.run(process.execPath, [
+        "scripts/new.ts",
+        "entropia",
+        "--subject",
+        "fisica",
+        "--lang",
+        "pt-BR",
+      ]),
     ];
     run = await repo.check(["--artifacts-only"]);
   }, checkTimeout);

@@ -31,16 +31,34 @@ export interface FixtureRepo {
   remove(): Promise<void>;
 }
 
+let platformFilesPromise: Promise<string[]> | undefined;
+let nodeModuleEntriesPromise: Promise<string[]> | undefined;
+
+function listPlatformFiles(): Promise<string[]> {
+  platformFilesPromise ??= run("git", ["ls-files", "--cached", "--others", "--exclude-standard"], {
+    cwd: repoRoot,
+  }).then(({ stdout }) =>
+    stdout
+      .split("\n")
+      .filter((file) => file !== "" && !leftOut.some((prefix) => file.startsWith(prefix))),
+  );
+  return platformFilesPromise;
+}
+
+function listNodeModuleEntries(): Promise<string[]> {
+  nodeModuleEntriesPromise ??= readdir(join(repoRoot, "node_modules")).then((entries) =>
+    entries.filter(
+      (entry) => entry !== "@artifactory" && entry !== ".cache" && !perRepoState.has(entry),
+    ),
+  );
+  return nodeModuleEntriesPromise;
+}
+
 export async function createFixtureRepo(
   files: Record<string, string | Uint8Array>,
 ): Promise<FixtureRepo> {
   const root = await mkdtemp(join(tmpdir(), "artifactory-check-"));
-  const { stdout } = await run("git", ["ls-files", "--cached", "--others", "--exclude-standard"], {
-    cwd: repoRoot,
-  });
-  const platformFiles = stdout
-    .split("\n")
-    .filter((file) => file !== "" && !leftOut.some((prefix) => file.startsWith(prefix)));
+  const platformFiles = await listPlatformFiles();
   await Promise.all(platformFiles.map((file) => cp(join(repoRoot, file), join(root, file))));
   await commitPlatform(root);
   await linkDependencies(root);
@@ -76,13 +94,11 @@ async function linkDependencies(root: string): Promise<void> {
     join(root, "design-system/node_modules"),
   );
   await symlink(fixtureCache, join(root, "node_modules/.cache"));
-  const entries = await readdir(join(repoRoot, "node_modules"));
+  const entries = await listNodeModuleEntries();
   await Promise.all(
-    entries
-      .filter((entry) => entry !== "@artifactory" && entry !== ".cache" && !perRepoState.has(entry))
-      .map((entry) =>
-        symlink(join(repoRoot, "node_modules", entry), join(root, "node_modules", entry)),
-      ),
+    entries.map((entry) =>
+      symlink(join(repoRoot, "node_modules", entry), join(root, "node_modules", entry)),
+    ),
   );
 }
 
@@ -147,7 +163,15 @@ export async function headCommit(repo: FixtureRepo): Promise<string> {
 }
 
 async function checkIn(root: string, args: string[]): Promise<CheckRun> {
-  const check = () => runIn(root, "pnpm", ["check", ...args]);
+  // Invoke the same command `package.json`'s `check` script runs without spawning pnpm each time.
+  // `reporting.test.ts` still exercises `pnpm check` directly.
+  const check = () =>
+    runIn(root, process.execPath, [
+      "scripts/heavy-command.ts",
+      process.execPath,
+      "scripts/check/main.ts",
+      ...args,
+    ]);
   const { exitCode, stdout, output } = await (args.includes("--artifacts-only")
     ? check()
     : oneFullScopeCheckAtATime(check));

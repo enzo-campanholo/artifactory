@@ -32,8 +32,9 @@ describe("pnpm new and pnpm rename asked for a slug that is taken", () => {
   let invalidId: Record<string, CommandRun>;
 
   const newArtifact = (slug: string) =>
-    repo.run("pnpm", ["new", slug, "--subject", "Cálculo", "--lang", "pt-BR"]);
-  const rename = (slug: string) => repo.run("pnpm", ["rename", "limites", slug]);
+    repo.run(process.execPath, ["scripts/new.ts", slug, "--subject", "Cálculo", "--lang", "pt-BR"]);
+  const rename = (slug: string) =>
+    repo.run(process.execPath, ["scripts/rename.ts", "limites", slug]);
   const addEntry = async (slug: string, contents: string) => {
     await mkdir(join(repo.root, "artifacts", slug));
     await writeFile(join(repo.root, "artifacts", slug, "index.mdx"), contents);
