@@ -1,6 +1,5 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import ts from "typescript";
 
 // Each repository variable replaces its placeholder in wrangler.jsonc, once, before a deploy.
 export const placeholders = {
@@ -20,15 +19,93 @@ interface WranglerConfig {
   vars?: { ACCESS_AUD?: unknown };
 }
 
-// TypeScript's reader takes wrangler.jsonc's comments and trailing commas.
+function parseJsonc(text: string): unknown {
+  let stripped = "";
+  let index = 0;
+  let inString = false;
+  while (index < text.length) {
+    const ch = text.charAt(index);
+    const next = index + 1 < text.length ? text.charAt(index + 1) : "";
+    if (inString) {
+      stripped += ch;
+      if (ch === "\\" && next !== "") {
+        stripped += next;
+        index += 2;
+        continue;
+      }
+      if (ch === '"') inString = false;
+      index += 1;
+      continue;
+    }
+    if (ch === '"') {
+      inString = true;
+      stripped += ch;
+      index += 1;
+      continue;
+    }
+    if (ch === "/" && next === "/") {
+      index += 2;
+      while (index < text.length && text.charAt(index) !== "\n") index += 1;
+      continue;
+    }
+    if (ch === "/" && next === "*") {
+      index += 2;
+      while (
+        index < text.length &&
+        !(text.charAt(index) === "*" && text.charAt(index + 1) === "/")
+      ) {
+        index += 1;
+      }
+      if (index >= text.length) return undefined;
+      index += 2;
+      continue;
+    }
+    stripped += ch;
+    index += 1;
+  }
+  if (inString) return undefined;
+
+  let cleaned = "";
+  inString = false;
+  for (let i = 0; i < stripped.length; i += 1) {
+    const ch = stripped.charAt(i);
+    if (inString) {
+      cleaned += ch;
+      if (ch === "\\" && i + 1 < stripped.length) {
+        cleaned += stripped.charAt(i + 1);
+        i += 1;
+        continue;
+      }
+      if (ch === '"') inString = false;
+      continue;
+    }
+    if (ch === '"') {
+      inString = true;
+      cleaned += ch;
+      continue;
+    }
+    if (ch === ",") {
+      let lookahead = i + 1;
+      while (lookahead < stripped.length && /\s/.test(stripped.charAt(lookahead))) lookahead += 1;
+      const closing = stripped.charAt(lookahead);
+      if (closing === "}" || closing === "]") continue;
+    }
+    cleaned += ch;
+  }
+  try {
+    return JSON.parse(cleaned) as unknown;
+  } catch {
+    return undefined;
+  }
+}
+
 export function readDeployedSite(root: string): DeployedSite {
-  const { config, error } = ts.parseConfigFileTextToJson(
-    "wrangler.jsonc",
-    readFileSync(join(root, "wrangler.jsonc"), "utf8"),
-  ) as { config?: WranglerConfig; error?: unknown };
+  const parsed = parseJsonc(readFileSync(join(root, "wrangler.jsonc"), "utf8"));
+  const config =
+    typeof parsed === "object" && parsed !== null ? (parsed as WranglerConfig) : undefined;
   const domain = config?.routes?.[0]?.pattern;
   const accessAud = config?.vars?.ACCESS_AUD;
-  if (error !== undefined || typeof domain !== "string" || typeof accessAud !== "string") {
+  if (typeof domain !== "string" || typeof accessAud !== "string") {
     throw new Error("wrangler.jsonc has no route pattern or no ACCESS_AUD");
   }
   if (domain === placeholders.ARTIFACTORY_DOMAIN || accessAud === placeholders.ACCESS_AUD) {

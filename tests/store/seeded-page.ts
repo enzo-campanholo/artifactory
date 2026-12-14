@@ -102,7 +102,10 @@ export function nextChange(store: Store): Promise<void> {
 }
 
 export async function checked(store: Store) {
-  await vi.waitFor(() => {
-    expect(store.answers.checked).toBe(true);
-  });
+  await vi.waitFor(
+    () => {
+      expect(store.answers.checked).toBe(true);
+    },
+    { interval: 1 },
+  );
 }
