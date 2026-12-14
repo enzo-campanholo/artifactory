@@ -1,6 +1,6 @@
 # 01: Keep the MEPA memory table's pointer on one line
 
-Status: needs-triage
+Status: claimed
 Blocked by: None (can start immediately)
 
 Design-system work: run it in a local session with impeccable, after `PRODUCT.md` and `DESIGN.md`.
@@ -12,3 +12,9 @@ Design-system work: run it in a local session with impeccable, after `PRODUCT.md
 - [ ] On `/catalog/mepa/` at 393 px, in English and pt-BR, `← s` stays on one line in every step, including a call's record with negative offsets.
 - [ ] Every Stage on `/catalog/stage/` still fits at 393 px and at 1280 px.
 - [ ] Checked in light, dark and print.
+
+## Comments
+
+### 2026-12-14: approved
+
+**Approved:** the owner asked, in the orchestrator thread on 2026-12-14, for a better interface that keeps its direction ([spec](../../stable-fast-better/spec.md), workstream 2), and the orchestrator brought this ticket into that work, phase B. Scope: this ticket's checklist only.

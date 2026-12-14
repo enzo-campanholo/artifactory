@@ -1,6 +1,6 @@
 # 01: Print the margin's numbers on a wide page
 
-Status: needs-triage
+Status: claimed
 Blocked by: None (can start immediately)
 
 Design-system work: run it in a local session with impeccable, after `PRODUCT.md` and `DESIGN.md`.
@@ -13,3 +13,9 @@ Design-system work: run it in a local session with impeccable, after `PRODUCT.md
 - [ ] A4 portrait and US Letter, in both orientations, print as they do today, or the same way as A4 landscape if the fix makes one print layout.
 - [ ] The screen at 393 px, 1100 px and 1440 px is unchanged.
 - [ ] DESIGN.md's Layout › Print says where numbers go on a printed page.
+
+## Comments
+
+### 2026-12-14: approved
+
+**Approved:** the owner asked, in the orchestrator thread on 2026-12-14, for a better interface that keeps its direction ([spec](../../stable-fast-better/spec.md), workstream 2), and the orchestrator brought this ticket into that work, phase B. Scope: this ticket's checklist only.
