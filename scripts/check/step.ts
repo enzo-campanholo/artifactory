@@ -6,6 +6,9 @@ export interface Step {
   // Whether the step's result can depend on this file. A step that says so isn't run again while
   // every file it reads is as it was when the step last passed.
   reads?: (file: string, root: string) => boolean;
+  // Set false for steps that never read Astro's generated `.astro/*.d.ts` (for example, steps
+  // running concurrently with `astro build`).
+  readsGeneratedTypes?: boolean;
   run(root: string): Promise<Failure[]>;
 }
 

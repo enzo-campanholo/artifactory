@@ -70,6 +70,7 @@ function cacheLocation(root: string): string | null {
 
 export const prettier: Step = {
   name: "Prettier",
+  readsGeneratedTypes: false,
   reads(file, root) {
     if (file === ".prettierignore" || file === "prettier.config.ts" || file === "package.json") {
       return true;

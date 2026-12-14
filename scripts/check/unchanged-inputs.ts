@@ -46,8 +46,8 @@ export function inputsFor(root: string, reads: Reads, includeGeneratedTypes = tr
 
 // A step's result can change only with a file it reads, a dependency or Node itself. Git lists the
 // files; Astro's generated types are ignored by git, but the type checks read them.
-export function inputsOf(root: string, { reads }: Step): string | undefined {
-  return reads === undefined ? undefined : inputsFor(root, reads);
+export function inputsOf(root: string, { reads, readsGeneratedTypes }: Step): string | undefined {
+  return reads === undefined ? undefined : inputsFor(root, reads, readsGeneratedTypes ?? true);
 }
 
 function keyFile(root: string, key: string): string {
