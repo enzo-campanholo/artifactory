@@ -19,3 +19,19 @@ The owner asked, in the orchestrator thread on 2026-12-14, for three workstreams
 **Approved (Library):** the Library's new shape is prototyped as several variants for the owner to pick from. It is not grouped by subject.
 
 **Unresolved:** architecture tickets 05 (Worker error logging) and 07 (how a test stops a store) wait on the owner; see their comments. Nothing else waits on them.
+
+### 2026-12-14: interface, phase A (audit and prototypes)
+
+Done on branch `t3/design-audit-library-prototypes`. The Library and back-link variants wait on the owner's pick: see `.scratch/library-front-page/issues/01-a-library-that-fits-thirty-artifacts.md` and `.scratch/back-to-the-library/issues/01-reach-the-library-from-deep-in-an-artifact.md`. A sweep from 320 px to 1920 px found no sideways scroll on any page. Beyond the three pain points, the audit ranks these, each with its evidence on the local comparison page (`.look/ui-audit/compare.html`, section 3):
+
+1. On a phone, the folded contents and the contents sheet set section titles in Archivo at 400, which the Frame and Copy Rule forbids (`.artifact-sections` sets no weight; `.attempts-none` neither).
+2. At 320 px the artifact's running head breaks onto two lines, as the size wraps under the back link.
+3. D2 connectors bend with round elbows (`S` curves), against the Square Corner Rule; `d2-board.ts` squares outlines only.
+4. On a phone, step captions in the book face are set at 1.25 leading (`page.css` `.step-where`), which reaches Stepper and Stage.
+5. The end of an artifact offers no way back to the Library.
+6. Prose leaves single words on last lines, with no `text-wrap: pretty` on paragraphs.
+7. The 404 keeps the browser's look, with the site's only blue link, and preloads two fonts it never uses.
+8. A drafts page with three rows shows a subject filter.
+9. At 1280 px some lines of prose run to about 89 characters; the measure is DESIGN.md's to change.
+
+None of these has a ticket yet; phase B files the ones the owner wants.
