@@ -13,7 +13,12 @@ import {
 import type { Transport } from "./transport.ts";
 
 type ForcedOutcome =
-  "answered elsewhere" | "save fails" | "load fails" | "artifact updated" | "signed out";
+  | "answered elsewhere"
+  | "save fails"
+  | "load fails"
+  | "artifact updated"
+  | "question removed"
+  | "signed out";
 
 export interface MemoryTransport extends Transport {
   readonly forced: Set<ForcedOutcome>;
@@ -36,6 +41,7 @@ export function memoryTransport(seed: ArtifactState): MemoryTransport {
     save(_artifactId, attemptId, answer) {
       if (forced.has("signed out")) return resolve({ outcome: "signed out" });
       if (forced.has("save fails")) return resolve({ outcome: "failed" });
+      if (forced.has("question removed")) return resolve({ outcome: "artifact changed" });
       const answeredAt = new Date().toISOString();
       let attempt = state.attempts.find(({ id }) => id === attemptId);
       if (attempt === undefined) {
@@ -311,13 +317,12 @@ function createStore(
         answeredOnServer(sending.answer, mine.attemptId, mine);
         addConfirmedAnswer(mine.attemptId, sending.answer);
         break;
+      case "artifact changed":
+        notices.artifactUpdated = true;
+        notSaved(mine);
+        break;
       case "failed":
-        if (notices.signedOut) {
-          lose(mine);
-        } else {
-          mine.status = "not-saved";
-          unsaved.add(mine);
-        }
+        notSaved(mine);
         break;
       case "signed out":
         signOut();
@@ -325,6 +330,15 @@ function createStore(
         break;
     }
     changed();
+  }
+
+  function notSaved(mine: PageEntry) {
+    if (notices.signedOut) {
+      lose(mine);
+    } else {
+      mine.status = "not-saved";
+      unsaved.add(mine);
+    }
   }
 
   function showAttempt(attempt: SavedAttempt) {

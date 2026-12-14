@@ -380,6 +380,22 @@ test("a refresh that finds a different content hash flags the artifact as update
   expect(store.answers.get("river")).toEqual({ response: 3, mark: "wrong", status: "saved" });
 });
 
+test("a save refused because the artifact changed says the artifact was updated, and the answer stays not saved", async () => {
+  const transport = seededTransport();
+  const store = openPage(transport);
+  await checked(store);
+  transport.forced.add("question removed");
+
+  await store.answers.save("capital", 2, "right");
+
+  expect(store.answers.notices.artifactUpdated).toBe(true);
+  expect(store.answers.get("capital")).toEqual({
+    response: 2,
+    mark: "right",
+    status: "not-saved",
+  });
+});
+
 test("an unsaved answer doesn't outlive a reload", async () => {
   const transport = seededTransport();
   const store = openPage(transport);

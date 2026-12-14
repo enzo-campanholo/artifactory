@@ -39,6 +39,7 @@ export function httpTransport(): Transport {
           // Without a saved answer, the 409 means the question isn't in the deployed manifest.
           const body = (await saved.json()) as SavedAnswer | { error: string };
           if ("answeredAt" in body) return { outcome: "already answered", answer: body };
+          return { outcome: "artifact changed" };
         }
         return { outcome: "failed" };
       } catch {

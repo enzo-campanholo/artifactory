@@ -94,7 +94,7 @@ describe("saving an answer", () => {
     });
   });
 
-  test("a save to a question the artifact's question manifest doesn't have fails", async () => {
+  test("a save to a question the artifact's question manifest doesn't have is refused because the artifact changed", async () => {
     await routeFetchToWorker({ signedIn: true });
 
     expect(
@@ -103,7 +103,7 @@ describe("saving an answer", () => {
         response: 0,
         mark: "right",
       }),
-    ).toEqual({ outcome: "failed" });
+    ).toEqual({ outcome: "artifact changed" });
   });
 });
 

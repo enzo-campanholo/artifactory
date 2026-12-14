@@ -6,7 +6,7 @@ export type LoadOutcome<State> =
 
 type SaveOutcome =
   | { outcome: "saved" | "already answered"; answer: SavedAnswer }
-  | { outcome: "failed" | "signed out" };
+  | { outcome: "artifact changed" | "failed" | "signed out" };
 
 export interface Transport {
   load(artifactId: string): Promise<LoadOutcome<ArtifactState>>;
