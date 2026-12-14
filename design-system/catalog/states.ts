@@ -139,8 +139,8 @@ function startUnanswered(): Store {
   });
 }
 
-// The page's own start runs a local build on empty throwaway state, so the states that seed
-// attempts, force an outcome or start from answers start the store itself.
+// A page's own start gives a local build empty throwaway state, so the states that seed attempts,
+// force an outcome or start from answers start the store themselves.
 function start(
   transport: Transport,
   pageQuestions = questions,
