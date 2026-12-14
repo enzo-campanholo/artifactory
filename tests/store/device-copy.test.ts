@@ -265,6 +265,30 @@ test("a load that set out before a save and answers after it keeps the saved ans
   expect(reopened.answers.get("capital")).toEqual({ response: 1, mark: "wrong", status: "saved" });
 });
 
+test("an answer saved while the page's first load is on its way stays on the device", async () => {
+  const transport = seededTransport([riverAnswered]);
+  const store = openOwnersPage(transport);
+
+  await store.answers.save("capital", 1, "wrong");
+  await checked(store);
+
+  expect(keptAttempts(artifactId)).toEqual(await savedAttempts(transport));
+});
+
+test("signing out while a load is on its way leaves nothing on the device when the load answers", async () => {
+  const transport = seededTransport([]);
+  const { held, release } = heldCheck(transport);
+  const store = openOwnersPage(held);
+
+  await store.answers.save("capital", 1, "wrong");
+  transport.forced.add("signed out");
+  await store.answers.save("river", 3, "wrong");
+  release();
+  await checked(store);
+
+  expect(keptAttempts(artifactId)).toEqual([]);
+});
+
 test("a load with no save on its way replaces the copy, so answers the server no longer has leave it", async () => {
   const copied: SavedAttempt = {
     ...riverAnswered,

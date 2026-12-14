@@ -30,3 +30,12 @@ Out of scope: two tabs racing on one device's copy. Record what you find about i
 **Validation:** `vitest run tests/store` passed (218 tests); `tsc` (all three projects), ESLint and Prettier on the touched files passed. The full `pnpm check` ran once, on the branch's final HEAD after ticket 04 (see its closing comment).
 
 **Two tabs (out of scope, for ticket 03):** the fix knows only the saves made through the same `keptTransport`, so one page's own. Two tabs on one device share the copy, and the same race remains across them: tab A's load sets out, tab B saves (writing its answer into the copy), A's load answers and replaces the copy without B's answer. B's store still shows it, and the next page's check brings it back online, so the harm is the same as S2's and only offline. Saves don't lose each other across tabs: each reads, adds and writes the copy synchronously. A fix that would also cover tabs: snapshot the copy when a load sets out, and on its answer re-add every answer the copy gained since (any tab's save; another tab's load only adds answers the server has). That changes behaviour, so it isn't in ticket 03, which keeps behaviour as it is.
+
+### 2026-12-14: review fixes
+
+A GPT 6.3 Astra review of `acea020..1961861` found two orderings the fix missed, both reproduced by failing tests first:
+
+- The load left tracking in a `.finally()` that ran before its own continuation wrote the copy, so a save landing between them went unrecorded and the load overwrote it. The load now stays on its way until it has kept its attempts (`try`/`finally`). Test: "an answer saved while the page's first load is on its way stays on the device".
+- A sign-out while a load was on its way forgot the copy, and the load then brought it back, with answers replayed from saves made before the sign-out. A sign-out now marks every load on its way, and such a load keeps nothing. Test: "signing out while a load is on its way leaves nothing on the device when the load answers".
+
+`docs/agents/test-seams.md` now also says the page-start test covers the Library's module only, not its inline paint scripts.
