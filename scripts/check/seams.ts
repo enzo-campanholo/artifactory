@@ -1,3 +1,5 @@
+export const vitestStepName = "Vitest";
+
 export const seamFolders = [
   "tests/check",
   "tests/worker",

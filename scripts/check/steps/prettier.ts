@@ -55,6 +55,19 @@ function ownsCache(root: string): boolean {
   }
 }
 
+function cacheLocation(root: string): string | null {
+  if (ownsCache(root)) return "node_modules/.cache/prettier/cache";
+  // Fixture repos symlink `node_modules/.cache` to a shared folder but own their `.git/` directory,
+  // so storing Prettier's content cache there avoids cross-worker races while speeding up repeated
+  // checks in the same fixture repo.
+  try {
+    if (lstatSync(join(root, ".git")).isDirectory()) return ".git/artifactory-prettier-cache";
+  } catch {
+    // Worktrees have a `.git` file, not a directory; skip caching if `.cache` is symlinked.
+  }
+  return null;
+}
+
 export const prettier: Step = {
   name: "Prettier",
   reads(file, root) {
@@ -64,17 +77,11 @@ export const prettier: Step = {
     return !ignoreMatcher(root)(file);
   },
   async run(root) {
-    // Fixture repos symlink node_modules/.cache to one shared folder and can run concurrently, so
-    // Prettier's single cache file is enabled only in a checkout that owns its cache directory.
-    const cacheArgs = ownsCache(root)
-      ? [
-          "--cache",
-          "--cache-location",
-          "node_modules/.cache/prettier/cache",
-          "--cache-strategy",
-          "content",
-        ]
-      : [];
+    const location = cacheLocation(root);
+    const cacheArgs =
+      location === null
+        ? []
+        : ["--cache", "--cache-location", location, "--cache-strategy", "content"];
     const prettierRun = await runTool(root, "prettier", [...cacheArgs, "--list-different", "."]);
     if (prettierRun.exitCode > 1) {
       return unexplainedExit("prettier", "prettier.config.ts", prettierRun);

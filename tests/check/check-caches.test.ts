@@ -2,7 +2,7 @@ import { readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eslint } from "../../scripts/check/steps/eslint.ts";
-import { computeTestKeys } from "../../scripts/check/steps/vitest.ts";
+import { computeTestKeys } from "../../scripts/check/vitest-partition.ts";
 import { checkTimeout, createFixtureRepo, succeeds, type FixtureRepo } from "./fixture-repo.ts";
 
 describe("ESLint dependency-aware cache", () => {

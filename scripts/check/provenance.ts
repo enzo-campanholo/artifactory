@@ -10,7 +10,7 @@ import {
   readJson,
   type Job,
 } from "../heavy-state.ts";
-import { vitest } from "./steps/vitest.ts";
+import { vitestStepName } from "./seams.ts";
 
 interface StepResult {
   name: string;
@@ -222,7 +222,7 @@ export function checkEvidence(directory: string, checkout: string, jobs: Job[]) 
       (typeof report.comparedWith === "string" || report.comparedWith === null) &&
       report.steps.every(
         (step) =>
-          step.state === "passed" || (step.state === "skipped" && step.name === vitest.name),
+          step.state === "passed" || (step.state === "skipped" && step.name === vitestStepName),
       )
     )
       return {
