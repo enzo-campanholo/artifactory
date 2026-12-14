@@ -25,13 +25,86 @@ fi
 
 echo 1000 > /proc/self/oom_score_adj 2> /dev/null || true
 
+has_user_scope() {
+  systemd-run --user --scope --quiet true 2> /dev/null
+}
+
+run_in_scope() {
+  if has_user_scope; then
+    systemd-run --user --scope --quiet --collect --slice=artifactory-heavy.slice -p MemoryMax=4G "$@"
+  else
+    "$@"
+  fi
+}
+
+exec_in_scope() {
+  if has_user_scope; then
+    exec systemd-run --user --scope --quiet --collect --slice=artifactory-heavy.slice -p MemoryMax=4G "$@"
+  fi
+  exec "$@"
+}
+
+# Cache the Nix devShell's PATH prefix, CHROME_PATH and MINIFLARE_WORKERD_PATH keyed by flake.nix +
+# flake.lock, with a Nix profile GC root so store paths stay alive. Avoids ~1.8s / ~450 MB of
+# `nix develop` startup on every invocation while rebuilding automatically on flake edits or GC.
+load_nix_env() {
+  [[ -f flake.nix && -f flake.lock ]] || return 1
+  command -v nix > /dev/null 2>&1 || return 1
+  local hash cache_dir cache_file profile
+  hash=$(sha256sum flake.nix flake.lock | sha256sum | cut -d' ' -f1)
+  cache_dir="${XDG_CACHE_HOME:-$HOME/.cache}/artifactory/nix-env"
+  cache_file="$cache_dir/v1-$hash.env"
+  profile="$cache_dir/v1-$hash.profile"
+
+  try_source_env() {
+    [[ -f $cache_file ]] || return 1
+    local NIX_DEV_PATH="" cached_chrome="" cached_workerd=""
+    # shellcheck disable=SC1090
+    source "$cache_file" || return 1
+    [[ -n $NIX_DEV_PATH && -x $cached_chrome && -x $cached_workerd ]] || return 1
+    PATH="$NIX_DEV_PATH" command -v node > /dev/null 2>&1 || return 1
+    PATH="$NIX_DEV_PATH" command -v pnpm > /dev/null 2>&1 || return 1
+    export PATH="$NIX_DEV_PATH:$PATH"
+    export CHROME_PATH="$cached_chrome"
+    export MINIFLARE_WORKERD_PATH="$cached_workerd"
+  }
+
+  if try_source_env; then
+    return 0
+  fi
+
+  mkdir -p "$cache_dir"
+  local tmp="$cache_file.$$"
+  # Pass the script on stdin so systemd-run's ExecStart parser never expands $variables in argv.
+  if run_in_scope nix develop --profile "$profile" -c bash -s "$PATH" > "$tmp" << 'EOF'
+dev_path=${PATH%:"$1"}
+if [[ $dev_path == "$PATH" || -z $dev_path ]]; then
+  dev_path=$(printf '%s\n' "$PATH" | tr ':' '\n' | grep '^/nix/store/' | paste -sd ':' -)
+fi
+printf 'NIX_DEV_PATH=%q\ncached_chrome=%q\ncached_workerd=%q\n' \
+  "$dev_path" "${CHROME_PATH-}" "${MINIFLARE_WORKERD_PATH-}"
+EOF
+  then
+    mv -f "$tmp" "$cache_file"
+    try_source_env && return 0
+  else
+    rm -f "$tmp"
+  fi
+  return 1
+}
+
+if load_nix_env; then
+  if [[ ${1-} == --status ]]; then
+    exec node scripts/heavy-command.ts "$@"
+  fi
+  case "${1-} ${2-}" in
+    "pnpm build" | "pnpm check" | "pnpm look") exec_in_scope "$@" ;;
+    *) exec_in_scope node scripts/heavy-command.ts "$@" ;;
+  esac
+fi
+
 case "${1-} ${2-}" in
   "pnpm build" | "pnpm check" | "pnpm look") command=(nix develop -c "$@") ;;
   *) command=(nix develop -c node scripts/heavy-command.ts "$@") ;;
 esac
-
-if systemd-run --user --scope --quiet true 2> /dev/null; then
-  exec systemd-run --user --scope --quiet --collect --slice=artifactory-heavy.slice -p MemoryMax=4G \
-    "${command[@]}"
-fi
-exec "${command[@]}"
+exec_in_scope "${command[@]}"

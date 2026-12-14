@@ -64,12 +64,25 @@ describe("heavy commands in one repo", () => {
     await rm(join(repo.root, "release"));
   }
 
+  async function waitForQueued(expectedRunning: boolean): Promise<Status> {
+    const deadline = Date.now() + 10_000;
+    while (Date.now() < deadline) {
+      const current = await status(repo);
+      const hasQueued = current.jobs.some((job) => job.state === "queued");
+      const hasRunning = current.jobs.some((job) => job.state === "running");
+      if (hasQueued && (!expectedRunning || hasRunning)) return current;
+      await sleep(50);
+    }
+    return status(repo);
+  }
+
   it("runs a second command, even from a shell with its own temp folder, only once the first ends, saying what it waits for, and keeps its exit code", async () => {
     const first = await startHolding();
     const second = runHeavy(`require("node:fs").writeFileSync("second", ""); process.exit(3);`, [
       `TMPDIR=${repo.root}`,
     ]);
-    await sleep(5000);
+    await waitForQueued(true);
+    await sleep(750);
     expect(existsSync(join(repo.root, "second"))).toBe(false);
 
     const held = await status(repo);
@@ -105,7 +118,8 @@ describe("heavy commands in one repo", () => {
     const killed = await startHolding();
     process.kill(killed.turn, "SIGKILL");
     const next = runHeavy(`require("node:fs").writeFileSync("next", "");`);
-    await sleep(3000);
+    await waitForQueued(true);
+    await sleep(750);
     expect(existsSync(join(repo.root, "next"))).toBe(false);
 
     const surviving = await status(repo);

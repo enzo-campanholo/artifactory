@@ -192,7 +192,7 @@ while (!take()) {
     );
     waited = true;
   }
-  await sleep(2000);
+  await sleep(250);
 }
 process.on("exit", () => {
   if (readQueue(slot).holder?.processes[0]?.pid === process.pid) rmSync(slot, { force: true });
