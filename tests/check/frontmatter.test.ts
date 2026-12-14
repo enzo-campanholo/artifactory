@@ -1,3 +1,5 @@
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   checkTimeout,
@@ -87,6 +89,12 @@ describe("an artifact whose frontmatter breaks the schema", () => {
     let run: CheckRun;
 
     beforeAll(async () => {
+      if (!fullScope) {
+        // Edit the body of an artifact entry so knip's inputs differ from the full-scope run and
+        // any cached pass from an earlier run, proving knip actually executes under --artifacts-only.
+        const entry = join(repo.root, "artifacts/bad-fields/index.mdx");
+        await writeFile(entry, `${await readFile(entry, "utf8")}\nRun ${String(Date.now())}.\n`);
+      }
       run = await repo.check(args);
     }, checkTimeout);
 
@@ -148,9 +156,9 @@ describe("an artifact whose frontmatter breaks the schema", () => {
         expect(run.output).not.toMatch(
           /pnpm check: (artifact types|restricted build tsc) (passed|failed)/,
         );
-        expect(run.output).toContain("pnpm check: artifact checks passed");
-        expect(run.output).toContain("pnpm check: knip passed");
-        expect(run.output).toContain("pnpm check: test placement passed");
+        expect(run.output).toMatch(/pnpm check: artifact checks passed \(\d+\.\d+s\)/);
+        expect(run.output).toMatch(/pnpm check: knip passed \(\d+\.\d+s\)/);
+        expect(run.output).toMatch(/pnpm check: test placement passed \(\d+\.\d+s\)/);
       });
     }
   });

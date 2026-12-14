@@ -20,7 +20,7 @@ export async function openBuiltPage(
   slug: string,
 ): Promise<BuiltPage> {
   const repo = await createFixtureRepo(files);
-  const run = await repo.run(join(repo.root, "node_modules/.bin/astro"), ["build"]);
+  const run = await repo.check(["--artifacts-only"]);
   if (run.exitCode !== 0) {
     await repo.remove();
     throw new Error(run.output);

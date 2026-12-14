@@ -1,111 +1,213 @@
 import { readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { eslint } from "../../scripts/check/steps/eslint.ts";
-import { computeTestKeys } from "../../scripts/check/vitest-partition.ts";
-import { checkTimeout, createFixtureRepo, succeeds, type FixtureRepo } from "./fixture-repo.ts";
+import {
+  checkTimeout,
+  createFixtureRepo,
+  type CheckRun,
+  type FixtureRepo,
+} from "./fixture-repo.ts";
 
-describe("ESLint dependency-aware cache", () => {
+const cleanScoringTest = [
+  'import { describe, expect, it } from "vitest";',
+  'import { ping } from "./cache-callee.ts";',
+  "",
+  'describe("cached scoring probe", () => {',
+  '  it("calls the imported helper", () => {',
+  "    ping();",
+  '    expect(new URL("https://example.com").href).toBe("https://example.com/");',
+  "  });",
+  "});",
+  "",
+].join("\n");
+
+const cleanVitestProbe = [
+  'import { describe, expect, it } from "vitest";',
+  "",
+  'describe("partitioned test probe", () => {',
+  '  it("checks a literal", () => {',
+  "    expect(1).toBe(1);",
+  "  });",
+  "});",
+  "",
+].join("\n");
+
+const cleanCallee = "export function ping(): void {\n  return;\n}\n";
+
+const cleanWorkerTsconfig = '{\n  "extends": "../../worker/tsconfig.json"\n}\n';
+
+const cleanWorkerTest = [
+  'import { describe, expect, it } from "vitest";',
+  'import { rs256 } from "../../scripts/access-token.ts";',
+  "",
+  "function pick(value: string | undefined): string {",
+  "  return value ?? rs256.name;",
+  "}",
+  "",
+  'describe("cached worker probe", () => {',
+  '  it("reads the shared token algorithm and checks a nullable value", () => {',
+  '    expect(pick(undefined)).toBe("RSASSA-PKCS1-v1_5");',
+  "  });",
+  "});",
+  "",
+].join("\n");
+
+const customPrettierPlugin = (output: string) =>
+  [
+    'export const languages = [{ name: "custom", parsers: ["custom"], extensions: [".custom"] }];',
+    "export const parsers = {",
+    '  custom: { parse: () => ({}), astFormat: "custom", locStart: () => 0, locEnd: () => 0 },',
+    "};",
+    `export const printers = { custom: { print: () => ${JSON.stringify(output)} } };`,
+    "",
+  ].join("\n");
+
+describe("cached checks catch cross-project, nested-tsconfig, cross-file, global-script, plugin and test regressions", () => {
   let repo: FixtureRepo;
+  let targetedRun: CheckRun;
 
   beforeAll(async () => {
     repo = await createFixtureRepo({
-      "src/cache-callee.ts": "export function ping(): void {\n  return;\n}\n",
-      "src/cache-caller.ts":
-        'import { ping } from "./cache-callee.ts";\n\nexport function run(): void {\n  ping();\n}\n',
+      "tests/scoring/cache-callee.ts": cleanCallee,
+      "tests/scoring/sample.test.ts": cleanScoringTest,
+      "tests/scoring/vitest-probe.test.ts": cleanVitestProbe,
+      "tests/worker/tsconfig.json": cleanWorkerTsconfig,
+      "tests/worker/build-id.json": '"fixture-build-id"\n',
+      "tests/worker/question-manifest.json": "{}\n",
+      "tests/worker/token.test.ts": cleanWorkerTest,
+      "prettier-local-plugin.mjs": customPrettierPlugin("hello\n"),
+      "prettier-probe.custom": "hello\n",
     });
-    await succeeds(repo.run(join(repo.root, "node_modules/.bin/astro"), ["sync"]));
+    const configPath = join(repo.root, "prettier.config.ts");
+    const originalConfig = await readFile(configPath, "utf8");
+    await writeFile(
+      configPath,
+      originalConfig.replace(
+        'plugins: ["prettier-plugin-astro"]',
+        'plugins: ["prettier-plugin-astro", "./prettier-local-plugin.mjs"]',
+      ),
+    );
+    const warm = await repo.check();
+    expect(warm.exitCode).toBe(0);
+    expect(warm.summary).toEqual(["pnpm check: 0 failures"]);
+
+    // Apply four independent mutations that do not touch each other's targets so one check run
+    // verifies tsc-worker cross-directory tracking, ESLint cross-file invalidation, Prettier local
+    // plugin invalidation, and Vitest test re-execution after a warm pass.
+    const tokenFile = join(repo.root, "scripts/access-token.ts");
+    const originalToken = await readFile(tokenFile, "utf8");
+    const calleeFile = join(repo.root, "tests/scoring/cache-callee.ts");
+    const pluginFile = join(repo.root, "prettier-local-plugin.mjs");
+    const probeTestFile = join(repo.root, "tests/scoring/vitest-probe.test.ts");
+    try {
+      await writeFile(
+        tokenFile,
+        originalToken.replace(
+          "function base64url(bytes: Uint8Array): string {",
+          "function base64url(bytes: Uint8Array): string {\n  if (bytes.length > 1e9) return document.title;",
+        ),
+      );
+      await writeFile(
+        calleeFile,
+        "export async function ping(): Promise<void> {\n  await Promise.resolve();\n}\n",
+      );
+      await writeFile(pluginFile, customPrettierPlugin("HELLO\n"));
+      await writeFile(
+        probeTestFile,
+        cleanVitestProbe.replace("expect(1).toBe(1);", "expect(1).toBe(2);"),
+      );
+      targetedRun = await repo.check();
+    } finally {
+      await writeFile(tokenFile, originalToken);
+      await writeFile(calleeFile, cleanCallee);
+      await writeFile(pluginFile, customPrettierPlugin("hello\n"));
+      await writeFile(probeTestFile, cleanVitestProbe);
+    }
   }, checkTimeout);
 
   afterAll(() => repo.remove());
 
-  it(
-    "re-lints a caller when an imported module changes its return type to a Promise",
-    async () => {
-      const clean = await eslint.run(repo.root);
-      expect(clean).toEqual([]);
+  it("catches a Worker type error in a script imported by tests/worker after a warm pass", () => {
+    expect(targetedRun.exitCode).toBe(1);
+    expect(
+      targetedRun.summary.some(
+        (line) => line.startsWith("scripts/access-token.ts:") && line.includes("error TS2584:"),
+      ),
+    ).toBe(true);
+  });
 
-      await writeFile(
-        join(repo.root, "src/cache-callee.ts"),
-        "export async function ping(): Promise<void> {\n  await Promise.resolve();\n}\n",
-      );
-      const afterTypeChange = await eslint.run(repo.root);
-      expect(
-        afterTypeChange.some(
-          (failure) =>
-            failure.file === "src/cache-caller.ts" &&
-            failure.ruleId === "@typescript-eslint/no-floating-promises",
-        ),
-      ).toBe(true);
+  it("re-lints an untouched caller when an imported module changes its return type to a Promise", () => {
+    expect(targetedRun.exitCode).toBe(1);
+    expect(
+      targetedRun.summary.some(
+        (line) =>
+          line.startsWith("tests/scoring/sample.test.ts:") &&
+          line.includes("error @typescript-eslint/no-floating-promises:"),
+      ),
+    ).toBe(true);
+  });
+
+  it("re-runs Prettier on an untouched file when a local plugin changes", () => {
+    expect(targetedRun.exitCode).toBe(1);
+    expect(targetedRun.summary).toContain(
+      "prettier-probe.custom:1:1 error prettier: is not formatted; run `pnpm format` (artifact skill: Platform changes)",
+    );
+  });
+
+  it("re-runs an affected test when its file changes and catches the failure", () => {
+    expect(targetedRun.exitCode).toBe(1);
+    expect(
+      targetedRun.summary.some(
+        (line) =>
+          line.startsWith("tests/scoring/vitest-probe.test.ts:") && line.includes("error vitest:"),
+      ),
+    ).toBe(true);
+  });
+
+  it(
+    "re-lints files under a nested tsconfig when its compiler options change after a warm pass",
+    async () => {
+      const nestedTsconfig = join(repo.root, "tests/worker/tsconfig.json");
+      try {
+        await writeFile(
+          nestedTsconfig,
+          '{\n  "extends": "../../worker/tsconfig.json",\n  "compilerOptions": { "strictNullChecks": false }\n}\n',
+        );
+        const run = await repo.check();
+        expect(run.exitCode).toBe(1);
+        expect(
+          run.summary.some(
+            (line) =>
+              line.startsWith("tests/worker/token.test.ts:") &&
+              line.includes("error @typescript-eslint/"),
+          ),
+        ).toBe(true);
+      } finally {
+        await writeFile(nestedTsconfig, cleanWorkerTsconfig);
+      }
     },
     checkTimeout,
   );
-});
 
-describe("Vitest conservative test partitioning", () => {
-  let repo: FixtureRepo;
-  let baseline: Map<string, string>;
-
-  beforeAll(async () => {
-    repo = await createFixtureRepo({
-      "tests/scoring/sample.test.ts":
-        'import { mark } from "@artifactory/design-system/scoring";\nexport const check = mark;\n',
-      "tests/store/sample.test.ts":
-        'import { startStore } from "@artifactory/design-system/state";\nexport const check = startStore;\n',
-      "tests/worker/sample.test.ts": 'import "../../worker/index.ts";\n',
-      "tests/check/fixture-repo.ts": "export const fixture = true;\n",
-      "tests/check/probe.test.ts": "export const probe = true;\n",
-      "tests/check/reporting.test.ts": "export const reporting = true;\n",
-    });
-    baseline = computeTestKeys(repo.root).keyByTest;
-  }, checkTimeout);
-
-  afterAll(() => repo.remove());
-
-  function changedTests(): string[] {
-    const current = computeTestKeys(repo.root).keyByTest;
-    return [...current.entries()]
-      .filter(([file, key]) => baseline.get(file) !== key)
-      .map(([file]) => file)
-      .sort();
-  }
-
-  it("re-runs only the edited scoring test when a single test file changes", async () => {
-    const file = join(repo.root, "tests/scoring/sample.test.ts");
-    const original =
-      'import { mark } from "@artifactory/design-system/scoring";\nexport const check = mark;\n';
-    try {
-      await writeFile(file, `${original}\n// edited\n`);
-      expect(changedTests()).toEqual(["tests/scoring/sample.test.ts"]);
-    } finally {
-      await writeFile(file, original);
-    }
-  });
-
-  it("re-runs scoring, store, worker and fixture-check tests on a shared scoring change while skipping unrelated script tests", async () => {
-    const file = join(repo.root, "design-system/src/scoring.ts");
-    const original = await readFile(file, "utf8");
-    try {
-      await writeFile(file, `${original}\n// edited\n`);
-      const changed = changedTests();
-      expect(changed).toContain("tests/scoring/sample.test.ts");
-      expect(changed).toContain("tests/store/sample.test.ts");
-      expect(changed).toContain("tests/worker/sample.test.ts");
-      expect(changed).toContain("tests/check/reporting.test.ts");
-      expect(changed).not.toContain("tests/check/probe.test.ts");
-    } finally {
-      await writeFile(file, original);
-    }
-  });
-
-  it("invalidates every test when an unmapped root file is added or shared config changes", async () => {
-    const allTests = [...baseline.keys()].sort();
-    const unmapped = join(repo.root, "unknown-top-level.cfg");
-    try {
-      await writeFile(unmapped, "value=1\n");
-      expect(changedTests()).toEqual(allTests);
-    } finally {
-      await rm(unmapped, { force: true });
-    }
-  });
+  it(
+    "re-lints files when a global script without imports or exports augments a global type",
+    async () => {
+      const scriptFile = join(repo.root, "src/global-url-deprecation.ts");
+      try {
+        await writeFile(scriptFile, "interface URL {\n  /** @deprecated */\n  href: string;\n}\n");
+        const run = await repo.check();
+        expect(run.exitCode).toBe(1);
+        expect(
+          run.summary.some(
+            (line) =>
+              line.startsWith("tests/scoring/sample.test.ts:") &&
+              line.includes("error @typescript-eslint/no-deprecated:"),
+          ),
+        ).toBe(true);
+      } finally {
+        await rm(scriptFile, { force: true });
+      }
+    },
+    checkTimeout,
+  );
 });
