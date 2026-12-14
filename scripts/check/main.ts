@@ -76,25 +76,24 @@ function report(name: string, failures: Failure[], elapsedMs: number): Failure[]
   return failures;
 }
 
-// One step at a time: each runs a TypeScript program or a build, and the Vitest step's two workers
-// run whole fixture checks, which come through here too. Steps side by side on top of that would
-// outgrow the 4 GB a heavy command gets.
+async function runStep(step: Step): Promise<Failure[]> {
+  const started = performance.now();
+  const inputs = inputsOf(root, step);
+  if (inputs !== undefined && passedWith(root, step, inputs)) {
+    reportUnchanged(step.name);
+    return [];
+  }
+  const result = await step.run(root);
+  // A file edited while the step ran may be newer than what the step read.
+  if (inputs !== undefined && result.length === 0 && inputsOf(root, step) === inputs) {
+    rememberPass(root, step, inputs);
+  }
+  return report(step.name, result, performance.now() - started);
+}
+
 async function runInTurn(steps: Step[]): Promise<Failure[]> {
   const failures: Failure[] = [];
-  for (const step of steps) {
-    const started = performance.now();
-    const inputs = inputsOf(root, step);
-    if (inputs !== undefined && passedWith(root, step, inputs)) {
-      reportUnchanged(step.name);
-      continue;
-    }
-    const result = await step.run(root);
-    // A file edited while the step ran may be newer than what the step read.
-    if (inputs !== undefined && result.length === 0 && inputsOf(root, step) === inputs) {
-      rememberPass(root, step, inputs);
-    }
-    failures.push(...report(step.name, result, performance.now() - started));
-  }
+  for (const step of steps) failures.push(...(await runStep(step)));
   return failures;
 }
 
@@ -115,19 +114,6 @@ function skip(steps: Step[], reason: string): Step[] {
     });
   console.log(`pnpm check: skipped ${steps.map((step) => step.name).join(", ")}: ${reason}`);
   return [];
-}
-
-async function buildThenStepsNeedingIt(): Promise<Failure[]> {
-  const started = performance.now();
-  const { failures, contentSynced, builtOutput } = await build(root);
-  report("astro build", failures, performance.now() - started);
-  const steps = [
-    ...(contentSynced
-      ? stepsNeedingContentTypes
-      : skip(stepsNeedingContentTypes, "the build failed before Astro synced content")),
-    ...(builtOutput ? stepsNeedingBuiltOutput : skip(stepsNeedingBuiltOutput, "the build failed")),
-  ];
-  return [...failures, ...(await runInTurn(steps))];
 }
 
 // A commit that passed already ran these tests, and they can't give a different result unless a
@@ -151,15 +137,56 @@ function byPosition(a: Failure, b: Failure): number {
 }
 
 qualifyScope();
-const independentSteps = [
+
+// Phase 1: run light independent checks (which never read `.astro/` or `dist/`) alongside
+// `astro build`. Peak memory stays around ~1 GB.
+const preBuildSteps = [
   artifactChecks,
   componentReferenceFreshness,
   ...(options["artifacts-only"] ? [] : [prettier]),
-  knip,
-  ...(options["artifacts-only"] ? [] : await vitestIfTestsAffected()),
   testPlacement,
 ];
-const failures = [...(await buildThenStepsNeedingIt()), ...(await runInTurn(independentSteps))];
+const buildStarted = performance.now();
+const [buildOutcome, preBuildFailures] = await Promise.all([
+  build(root).then((outcome) => {
+    report("astro build", outcome.failures, performance.now() - buildStarted);
+    return outcome;
+  }),
+  runInTurn(preBuildSteps),
+]);
+
+const { failures: buildFailures, contentSynced, builtOutput } = buildOutcome;
+if (!contentSynced) {
+  skip(stepsNeedingContentTypes, "the build failed before Astro synced content");
+}
+if (!builtOutput) {
+  skip(stepsNeedingBuiltOutput, "the build failed");
+}
+
+// Phase 2: overlap in-process Volar type checks with subprocess `tsc`/`knip` and built-output
+// validation. Heavy steps (`ESLint` and `Vitest`) run alone afterward so peak memory stays
+// comfortably inside the 4 GB heavy scope.
+const phase2Failures = (
+  await Promise.all([
+    contentSynced
+      ? runInTurn(options["artifacts-only"] ? [artifactTypes] : [artifactTypes, astroCheck])
+      : Promise.resolve([]),
+    contentSynced
+      ? runStep(options["artifacts-only"] ? restrictedBuildTypes : tsc)
+      : Promise.resolve([]),
+    runStep(knip),
+    builtOutput ? runInTurn(stepsNeedingBuiltOutput) : Promise.resolve([]),
+  ])
+).flat();
+
+// Phase 3: run heavy steps one at a time (`ESLint` peaks ~2 GB; `Vitest` workers run fixture checks).
+const heavySteps: Step[] = [
+  ...(!options["artifacts-only"] && contentSynced ? [eslint] : []),
+  ...(options["artifacts-only"] ? [] : await vitestIfTestsAffected()),
+];
+const phase3Failures = await runInTurn(heavySteps);
+
+const failures = [...buildFailures, ...preBuildFailures, ...phase2Failures, ...phase3Failures];
 const lines = [...new Set(failures.sort(byPosition).map(formatFailure))];
 
 qualifyScope();
