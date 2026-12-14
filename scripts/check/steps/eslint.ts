@@ -21,6 +21,8 @@ const ignoredPrefixes = ["dist/", ".astro/", ".claude/", "artifacts/", "sources/
 const lintableExtension = /\.(?:astro|[cm]?[jt]sx?)$/;
 const catalogBuildPattern = /^design-system\/catalog\/[^/]+\.build\.ts$/;
 const ambientDeclaration = /\bdeclare\s+(?:global|module)\b/;
+const globalAugmentation = /\bdeclare\s+global\b/;
+const astroTypeReference = /astro:|\bAstro\b|\bApp\b|import\.meta\.env/;
 const globalConfigFiles = [
   "pnpm-lock.yaml",
   "eslint.config.ts",
@@ -122,16 +124,29 @@ function computeFileKeys(root: string): {
 
   const projectFiles: Record<TsProject, string[]> = { platform: [], worker: [], builds: [] };
   const ambientFiles: Record<TsProject, string[]> = {
-    platform: [...generatedTypes],
+    platform: [],
     worker: [],
     builds: [],
   };
+  // `.astro/*.d.ts` files that only declare `astro:*` modules or `namespace App` can affect
+  // `.astro` files, `src/` files, or files referencing `astro:` / `App` / `Astro` /
+  // `import.meta.env`. Any generated `.d.ts` with `declare global` stays in the full platform
+  // ambient set.
+  const astroScopedAmbient: string[] = [];
+  for (const file of generatedTypes) {
+    const text = readText(file);
+    if (text === null || globalAugmentation.test(text)) {
+      ambientFiles.platform.push(file);
+    } else {
+      astroScopedAmbient.push(file);
+    }
+  }
 
   // `.astro/content.d.ts` imports `../src/content.config.js`, so its schema types feed ambient
-  // `astro:content` types for the platform project.
+  // `astro:content` types for Astro-aware files.
   if (repoFiles.includes("src/content.config.ts")) {
     const configDeps = graph.transitive("src/content.config.ts");
-    ambientFiles.platform.push(...configDeps.files);
+    astroScopedAmbient.push(...configDeps.files);
   }
 
   for (const file of repoFiles) {
@@ -153,11 +168,19 @@ function computeFileKeys(root: string): {
     worker: hashFileList(ambientFiles.worker),
     builds: hashFileList(ambientFiles.builds),
   };
+  const astroAmbientHash = hashFileList(astroScopedAmbient);
   const fullProjectHash: Record<TsProject, string> = {
     platform: hashFileList(projectFiles.platform),
     worker: hashFileList(projectFiles.worker),
     builds: hashFileList(projectFiles.builds),
   };
+
+  const usesAstroTypes = (files: readonly string[]): boolean =>
+    files.some((file) => {
+      if (file.endsWith(".astro") || file.startsWith("src/")) return true;
+      const text = readText(file);
+      return text === null || astroTypeReference.test(text);
+    });
 
   const keyByFile = new Map<string, string>();
   for (const file of lintableFiles) {
@@ -167,12 +190,18 @@ function computeFileKeys(root: string): {
     // (TypeScript always types it as `Promise<any>`), so only unresolved static imports fall back
     // to hashing the whole project.
     const depDigest = deps.unresolved ? fullProjectHash[project] : hashFileList(deps.files);
+    const extraAmbient =
+      project === "platform" && (deps.unresolved || usesAstroTypes(deps.files))
+        ? astroAmbientHash
+        : "";
     const digest = createHash("sha256")
       .update(globalHash)
       .update("\0")
       .update(project)
       .update("\0")
       .update(ambientHash[project])
+      .update("\0")
+      .update(extraAmbient)
       .update("\0")
       .update(depDigest)
       .digest("hex");

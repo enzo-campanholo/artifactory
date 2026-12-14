@@ -24,9 +24,9 @@ const renderingConfig: AstroInlineConfig = {
 export default defineConfig({
   test: {
     passWithNoTests: true,
-    // Each test file runs whole `pnpm check` fixtures. Two at a time, with the full-scope ones taking
-    // turns (tests/check/fixture-repo.ts), peak at 3.2 GB of the 4 GB a heavy command gets.
-    maxWorkers: 2,
+    // Full-scope fixture checks take turns (tests/check/fixture-repo.ts), so three workers run
+    // lighter unit and artifact-only checks side by side while staying well inside the 4 GB scope.
+    maxWorkers: 3,
     projects: [
       {
         test: {
