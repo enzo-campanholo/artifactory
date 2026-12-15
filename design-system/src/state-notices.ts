@@ -77,9 +77,7 @@ class StateNotices extends HTMLElement {
       if (part !== null) part.hidden = notices[notice] !== true;
     }
     this.#settleRetry(notices.loadFailed === true);
-    if (notices.lostAnswers !== undefined && source.questions !== undefined) {
-      this.#showLost(source.questions, new Set(notices.lostAnswers));
-    }
+    if (notices.lostAnswers !== undefined) this.#showLost(source, new Set(notices.lostAnswers));
     if (focused !== null && focused.closest("[hidden]") !== null) {
       const main = document.querySelector("main");
       if (main === null) return;
@@ -100,14 +98,15 @@ class StateNotices extends HTMLElement {
     }
   }
 
-  #showLost(questions: readonly { id: string; number: number }[], lost: Set<string>) {
+  // A source copies its questions each time it is asked, so only a change in the lost ones asks.
+  #showLost(source: NoticeSource, lost: Set<string>) {
     const shown = [...lost].join(" ");
     if (shown === this.#lostShown) return;
     this.#lostShown = shown;
     for (const part of this.querySelectorAll<HTMLElement>(".state-notices-lost")) {
       part.hidden = lost.size === 0;
     }
-    const first = questions.find(({ id }) => lost.has(id));
+    const first = source.questions?.find(({ id }) => lost.has(id));
     if (first === undefined) return;
     const text = labels[pageLanguage()];
     const plural = new Intl.PluralRules(document.documentElement.lang || "en").select(lost.size);
