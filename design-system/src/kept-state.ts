@@ -1,10 +1,5 @@
 import { addToAttempts, type SavedAnswer, type SavedAttempt } from "./saved-state.ts";
-import {
-  forgetKeptState,
-  keeping,
-  keptPrefix,
-  markOwner,
-} from "./kept-library.ts";
+import { forgetKeptState, keeping, keptPrefix, markOwner } from "./kept-library.ts";
 import type { Transport } from "./transport.ts";
 
 export { keptLibraryTransport, keptSummariesKey, ownerMarkKey } from "./kept-library.ts";

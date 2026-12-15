@@ -79,10 +79,7 @@ function boxReport(shown: readonly (ShownAnswer | undefined)[]): ShownAnswer | u
     : undefined;
 }
 
-function samePageAnswer(
-  previous: PageAnswer | undefined,
-  next: PageAnswer | undefined,
-): boolean {
+function samePageAnswer(previous: PageAnswer | undefined, next: PageAnswer | undefined): boolean {
   if (previous === next) return true;
   if (previous === undefined || next === undefined) return false;
   return (
