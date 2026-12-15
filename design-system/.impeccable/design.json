@@ -417,7 +417,7 @@
     "diagrams": {
       "tokenMap": "d2-tokens.ts maps N1, B1, B2, AA2 to text; N2, N3 to text-muted; N4, N5, B3 to border; N6, B4, B5, AA4, AA5, AB4, AB5 to surface-subtle; N7, B6 to surface.",
       "codeLabels": "d2-tokens.ts paints code labels in text, comments in text-muted, on surface, in light and dark.",
-      "squareCorners": "InlineSvg strips every rx/ry; d2-board.ts joins shape outlines with miter.",
+      "squareCorners": "InlineSvg strips every rx/ry; d2-board.ts joins shape outlines and connections with miter, caps connections square, and redraws each rounded bend D2 writes as a square corner.",
       "fonts": "Archivo static TTF instances at wdth 88: regular is 500, italic 500 italic, bold and semibold 700. Mono labels are D2's own monospace."
     }
   },

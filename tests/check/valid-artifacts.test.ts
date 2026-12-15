@@ -171,7 +171,8 @@ const diagramsAndFigures = {
   "artifacts/celula/copia.d2": threeStepChain,
   "artifacts/celula/em-elk.d2": `vars: { d2-config: { layout-engine: elk } }\n${threeStepChain}`,
   "artifacts/celula/em-dagre.d2": `vars: { d2-config: { layout-engine: dagre } }\n${threeStepChain}`,
-  "artifacts/celula/organelas.d2": "célula: {\n  núcleo -> citoplasma: transcrição\n}\n",
+  "artifacts/celula/organelas.d2":
+    "célula: {\n  núcleo -> citoplasma: transcrição\n  núcleo -> ribossomo\n}\n",
   "artifacts/celula/celula.svg": [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 80">',
@@ -2177,7 +2178,7 @@ describe("a repo of valid artifacts, one renamed twice and back, and two just sc
       for (const colour of themeRules) expect(colour).toMatch(/^var\(--color-[\w-]+\)$/);
     });
 
-    it("draws diagram boxes with square corners", async () => {
+    it("draws diagram boxes and the bends of their connections with square corners", async () => {
       const page = await builtPage("celula");
       const shapes = [...page.matchAll(/<g class="shape" >(.*?)<\/g>/g)].map(
         ([, shape = ""]) => shape,
@@ -2187,6 +2188,12 @@ describe("a repo of valid artifacts, one renamed twice and back, and two just sc
         expect(shape).toContain("<rect");
         expect(shape).not.toMatch(/\s(?:rx|ry)="/);
       }
+      const connections = [...page.matchAll(/<path d="([^"]*)"[^>]*class="connection\b/g)].map(
+        ([, path = ""]) => path,
+      );
+      const bent = connections.filter((path) => (path.match(/L/g) ?? []).length > 1);
+      expect(bent.length, "a connection that bends").toBeGreaterThan(0);
+      for (const path of connections) expect(path, "no rounded bend").not.toContain("S");
     });
 
     it("sets diagram labels in the frame's face, Archivo, at 500 or 700", async () => {

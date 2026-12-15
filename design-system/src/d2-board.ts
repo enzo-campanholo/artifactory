@@ -1,14 +1,33 @@
 import { paintWithTokens } from "./d2-tokens.ts";
 
 // D2 lays text without a size, such as a code label's, out at a standalone SVG's 16 px, which an
-// inline board would otherwise inherit from the page. D2 also joins shape outlines round, and
-// DESIGN.md's corners are square.
-const standardStyle = "<style>.d2-svg{font-size:16px}.d2-svg .shape{stroke-linejoin:miter}</style>";
+// inline board would otherwise inherit from the page. D2 also joins shape outlines and connections
+// round and caps connections round, and DESIGN.md's corners are square.
+const standardStyle =
+  "<style>.d2-svg{font-size:16px}.d2-svg .shape{stroke-linejoin:miter}" +
+  ".d2-svg .connection{stroke-linejoin:miter;stroke-linecap:square}</style>";
 
 export function drawInStandard(svg: string): string {
-  return withoutMotion(paintWithTokens(svg)).replace(
+  return withSquareElbows(withoutMotion(paintWithTokens(svg))).replace(
     /<svg class="[^"]*\bd2-svg\b[^"]*"[^>]*>/,
     (root) => `${root}${standardStyle}`,
+  );
+}
+
+// D2 rounds a connection's bend with `S`, whose control point is the corner, so a line to it and
+// on to the end point bends square. A curved connection is drawn with `C` and keeps its curve.
+const number = String.raw`-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?`;
+const roundBend = new RegExp(
+  String.raw`S\s*(${number})[\s,]+(${number})[\s,]+(${number})[\s,]+(${number})`,
+  "g",
+);
+
+function withSquareElbows(svg: string): string {
+  return svg.replace(/<path\b[^>]*\bclass="[^"]*\bconnection\b[^"]*"[^>]*>/g, (path) =>
+    path.replace(
+      /\bd="([^"]*)"/,
+      (_, data: string) => `d="${data.replace(roundBend, "L $1 $2 L $3 $4")}"`,
+    ),
   );
 }
 
