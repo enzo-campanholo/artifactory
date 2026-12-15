@@ -220,7 +220,9 @@ test("an option the browser restores over a saved answer gives way to the saved 
     question.querySelector<HTMLInputElement>(`input[value="${String(value)}"]`);
   expect(option(2)?.checked).toBe(true);
   // Form restoration writes the control with no input event, then the page shows again.
-  if (option(1) !== null) option(1).checked = true;
+  const restored = option(1);
+  if (restored === null) throw new Error("no option 1");
+  restored.checked = true;
   window.dispatchEvent(new Event("pageshow"));
 
   const refreshed = nextChange(store);
