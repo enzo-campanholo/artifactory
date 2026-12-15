@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { scanHtml } from "@artifactory/design-system/html-reader";
 import {
   fontCharacters,
   mathAutohinterCharacters,
@@ -13,21 +14,9 @@ import {
 import subsetFont from "subset-font";
 import type { BuiltPage } from "./built-output.ts";
 
-const mathBlock = /<math\b[\s\S]*?<\/math>/g;
-const miElement = /<mi\b([^>]*)>([\s\S]*?)<\/mi>/g;
-const normalVariant = /\bmathvariant\s*=\s*(?:"normal"|'normal'|normal\b)/i;
 const coreFace = /@font-face\{[^}]*font-family:"?STIX Two Math"?;[^}]*stix-two-math-core\.[^}]*\}/;
 const mathRule = "math{font-family:var(--font-math)}";
 const encodedMathTag = /\\u003cmath\b/i;
-
-const namedEntities: Record<string, string> = {
-  amp: "&",
-  lt: "<",
-  gt: ">",
-  quot: '"',
-  apos: "'",
-  nbsp: "\u00a0",
-};
 
 // Runs once after every page is built so one shared cut covers all pages without a second math
 // font download on navigation. Declares a separate family ahead of `var(--font-math)` because two
@@ -35,7 +24,13 @@ const namedEntities: Record<string, string> = {
 // stretchy operators and MATH variants from the first font only; pages without math keep the
 // original stylesheet so they pay no extra CSS bytes.
 export async function cutMathFont(outDir: string, pages: BuiltPage[]): Promise<void> {
-  const formulaCharacters = collectFormulaCharacters(pages);
+  const formulaCharacters = new Set<number>();
+  const mathPages: BuiltPage[] = [];
+  const plainPages: BuiltPage[] = [];
+  for (const page of pages) {
+    if (scanMathOnPage(page.html, formulaCharacters)) mathPages.push(page);
+    else plainPages.push(page);
+  }
   if (formulaCharacters.size === 0) return;
 
   const fullFont = await readFile(mathFontFile);
@@ -59,8 +54,6 @@ export async function cutMathFont(outDir: string, pages: BuiltPage[]): Promise<v
   await writeFile(join(astroDir, fontAsset), subset);
 
   const face = `@font-face{font-family:"${mathSiteFamily}";src:url(/_astro/${fontAsset})format("woff2");font-display:swap;unicode-range:${formatUnicodeRange(covered)}}`;
-  const mathPages = pages.filter(pageHasMath);
-  const plainPages = pages.filter((page) => !pageHasMath(page));
   const { injected, renames } = await injectMathFace(astroDir, face, mathPages, plainPages);
   if (injected === 0) {
     throw new Error(
@@ -70,30 +63,57 @@ export async function cutMathFont(outDir: string, pages: BuiltPage[]): Promise<v
   await rewriteCssLinks(outDir, mathPages, renames);
 }
 
-function pageHasMath({ html }: BuiltPage): boolean {
-  return html.includes("<math") || encodedMathTag.test(html);
-}
-
-function collectFormulaCharacters(pages: BuiltPage[]): Set<number> {
-  const characters = new Set<number>();
-  for (const { html } of pages) {
-    for (const [math] of html.matchAll(mathBlock)) {
-      for (const character of decodeEntities(math.replace(/<[^>]*>/g, ""))) {
+// MathML Core applies `text-transform: math-auto` to single-character `<mi>` elements
+// without `mathvariant="normal"`, turning e.g. `x` into `𝑥` (U+1D465) before font matching.
+function scanMathOnPage(html: string, characters: Set<number>): boolean {
+  let hasMath = false;
+  let mathDepth = 0;
+  let mi: { depth: number; text: string } | undefined;
+  for (const token of scanHtml(html)) {
+    if (token.kind === "raw") {
+      if (
+        token.name === "script" &&
+        token.attributes.get("type") === "application/json" &&
+        encodedMathTag.test(token.content)
+      ) {
+        hasMath = true;
+      }
+      continue;
+    }
+    if (token.kind === "open") {
+      if (token.name === "math") {
+        hasMath = true;
+        if (!token.selfClosing) mathDepth += 1;
+      } else if (
+        mathDepth > 0 &&
+        token.name === "mi" &&
+        !token.selfClosing &&
+        token.attributes.get("mathvariant")?.toLowerCase() !== "normal"
+      ) {
+        mi = { depth: token.depth, text: "" };
+      }
+      continue;
+    }
+    if (token.kind === "text") {
+      if (mathDepth === 0) continue;
+      for (const character of token.decoded) {
         const code = character.codePointAt(0) ?? 0;
         if (code >= 0x20) characters.add(code);
       }
-      // MathML Core applies `text-transform: math-auto` to single-character `<mi>` elements
-      // without `mathvariant="normal"`, turning e.g. `x` into `𝑥` (U+1D465) before font matching.
-      for (const [, attrs = "", inner = ""] of math.matchAll(miElement)) {
-        if (normalVariant.test(attrs)) continue;
-        const symbols = Array.from(decodeEntities(inner.replace(/<[^>]*>/g, "")).trim());
-        if (symbols.length !== 1) continue;
+      if (mi !== undefined) mi.text += token.decoded;
+      continue;
+    }
+    if (mi !== undefined && token.depth === mi.depth) {
+      const symbols = Array.from(mi.text.trim());
+      if (symbols.length === 1) {
         const italic = mathAutoItalic(symbols[0]?.codePointAt(0) ?? 0);
         if (italic !== undefined) characters.add(italic);
       }
+      mi = undefined;
     }
+    if (token.name === "math" && mathDepth > 0) mathDepth -= 1;
   }
-  return characters;
+  return hasMath;
 }
 
 // W3C MathML Core Appendix C.1 (italic mappings for `text-transform: math-auto`).
@@ -116,15 +136,6 @@ function mathAutoItalic(code: number): number | undefined {
   if (code === 0x03f1) return 0x1d71a;
   if (code === 0x03d6) return 0x1d71b;
   return undefined;
-}
-
-function decodeEntities(text: string): string {
-  return text
-    .replace(/&#x([\da-f]+);/gi, (_, hex: string) => String.fromCodePoint(Number.parseInt(hex, 16)))
-    .replace(/&#(\d+);/g, (_, decimal: string) =>
-      String.fromCodePoint(Number.parseInt(decimal, 10)),
-    )
-    .replace(/&(\w+);/g, (entity, name: string) => namedEntities[name] ?? entity);
 }
 
 async function injectMathFace(
