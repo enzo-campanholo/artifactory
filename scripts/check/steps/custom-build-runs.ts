@@ -166,11 +166,14 @@ function runStage(root: string, stage: StageOnPage): Promise<Failure[]> {
 }
 
 // With `input`, the content as written is the first example's result, so its tables are what that
-// example's last step leaves in them, row for row, those `body` adds or drops included.
+// example's last step leaves in them, row for row, those `body` adds or drops included. A cell is
+// compared as it reads, so a step's no-break space, which keeps `← s` on one line, matches a space.
 function writtenResultDifferences(written: Written, last: Shown): string[] {
   const fix = "write the tables as the first example leaves them";
   return written.tables.flatMap(({ columns, rows }, table) => {
-    const lastRows = (last.tables[table] ?? []).map((cells) => cells.map(({ text }) => text));
+    const lastRows = (last.tables[table] ?? []).map((cells) =>
+      cells.map(({ text }) => text.replace(/\s+/g, " ")),
+    );
     return Array.from({ length: Math.max(rows.length, lastRows.length) }, (_, row) => {
       const asWritten = rows[row];
       const lastRow = lastRows[row];

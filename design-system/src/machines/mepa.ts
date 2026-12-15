@@ -975,7 +975,8 @@ function view(state: State): ShownState {
             ] as [string, string],
           ]
         : []),
-      [named.top, address === s ? "← s" : ""],
+      // A no-break space, so a narrow column never splits the arrow from its `s`.
+      [named.top, address === s ? "←\u00a0s" : ""],
     ];
     cells.push(
       ...columns.map(([column, text]) => ({
