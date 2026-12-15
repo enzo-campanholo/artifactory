@@ -333,7 +333,7 @@ test("In progress lists every artifact whose latest attempt is under way, in the
           ["Física", "pt-BR"],
           ["14 Oct 2026", null],
         ],
-        status: "In progress · 1 of 3 answered",
+        status: "1 of 3 answered",
       },
       {
         heading: "In progress",
@@ -344,7 +344,7 @@ test("In progress lists every artifact whose latest attempt is under way, in the
           ["Physics", "en"],
           ["12 Oct 2026", null],
         ],
-        status: "In progress · 2 of 3 answered",
+        status: "2 of 3 answered",
       },
     ]);
   });
@@ -435,7 +435,7 @@ const keptStatuses = { orbits01: finishedOrbits, newton02: inProgress, krebs003:
 
 const pageFromKeptStatuses =
   '<div class="library-in-progress"><section class="library-part"><h2 class="library-label">In progress</h2><ol class="library-list">' +
-  '<li class="library-row" data-artifact-id="newton02" data-subject="Physics"><a class="library-title" href="/newton/" lang="en">Newton</a><p class="library-meta"><span lang="en">Physics</span><time datetime="2026-10-13">13 Oct 2026</time><strong class="library-public">Public</strong></p><p class="library-status">In progress · 1 of 3 answered</p></li>' +
+  '<li class="library-row" data-artifact-id="newton02" data-subject="Physics"><a class="library-title" href="/newton/" lang="en">Newton</a><p class="library-meta"><span lang="en">Physics</span><time datetime="2026-10-13">13 Oct 2026</time><strong class="library-public">Public</strong></p><p class="library-status">1 of 3 answered</p></li>' +
   "</ol></section></div>" +
   '<li class="library-index-row" data-artifact-id="orbits01" data-subject="Física" data-subject-lang="pt-BR"><a class="library-index-title" href="/orbits/" lang="pt-BR">Órbitas</a><p class="library-index-meta"><span class="library-index-status">Finished</span><time datetime="2026-10-14">14 Oct 2026</time></p></li>' +
   '<li class="library-index-row" data-artifact-id="newton02" data-subject="Physics" data-subject-lang="en"><a class="library-index-title" href="/newton/" lang="en">Newton</a><p class="library-index-meta"><span class="library-index-status">1 of 3</span><time datetime="2026-10-13">13 Oct 2026</time><strong class="library-public">Public</strong></p></li>' +
@@ -540,3 +540,46 @@ test.each([
   await loaded(statuses);
   expect(pageMarkup()).toBe(pageFromKeptStatuses);
 });
+
+test.each([
+  {
+    load: "another row's status changes",
+    summaries: { orbits01: nearlyDone, newton02: inProgress },
+    statuses: ["2 of 3 answered", "1 of 3 answered"],
+  },
+  {
+    load: "another row leaves In progress",
+    summaries: { orbits01: finishedOrbits, newton02: inProgress },
+    statuses: ["1 of 3 answered"],
+  },
+  {
+    load: "another row joins In progress",
+    summaries: { orbits01: inProgress, newton02: inProgress, krebs003: nearlyDone },
+    statuses: ["1 of 3 answered", "1 of 3 answered", "2 of 3 answered"],
+  },
+  {
+    load: "the focused row's own status changes",
+    summaries: { orbits01: inProgress, newton02: nearlyDone },
+    statuses: ["1 of 3 answered", "2 of 3 answered"],
+  },
+])(
+  "an In progress link focused before the load keeps focus when $load",
+  async ({ summaries, statuses: shown }) => {
+    const kept = { orbits01: inProgress, newton02: inProgress };
+    const { statuses, release } = openLibraryBeforeLoad(summaries);
+    paintedFromKeptCopy(JSON.stringify(kept));
+    const focused = document.querySelector<HTMLAnchorElement>(
+      '.library-in-progress a[href="/newton/"]',
+    );
+    focused?.focus();
+    expect(document.activeElement).toBe(focused);
+
+    showRowStatuses(statuses);
+    release();
+
+    await loaded(statuses);
+    expect(inProgressRows().map(({ status }) => status)).toEqual(shown);
+    expect(focused?.isConnected).toBe(true);
+    expect(document.activeElement).toBe(focused);
+  },
+);

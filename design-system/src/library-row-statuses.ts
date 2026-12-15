@@ -21,7 +21,7 @@ function indexStatus({ progress: { answered, total }, finished }: Summary): stri
 
 function inProgress({ progress: { answered, total }, finished }: Summary): string {
   if (answered === 0 || finished) return "";
-  return `In progress · ${String(answered)} of ${String(total)} answered`;
+  return `${String(answered)} of ${String(total)} answered`;
 }
 
 function showIndexStatus(row: HTMLElement, text: string) {
@@ -72,6 +72,43 @@ function inProgressRow(indexRow: HTMLElement, status: string): HTMLElement {
   );
 }
 
+// The load corrects In progress row by row rather than redrawing it: a row whose artifact stays in
+// progress keeps its node and every part the load doesn't change, so a link focused while the load
+// was pending keeps focus. The rows keep the list's order, so a kept row never has to move.
+function reconcileRow(shown: Element, wanted: Element) {
+  const parts = [...wanted.children];
+  if (shown.childElementCount !== parts.length) {
+    shown.replaceChildren(...parts);
+    return;
+  }
+  [...shown.children].forEach((part, index) => {
+    const replacement = parts[index];
+    if (replacement !== undefined && part.outerHTML !== replacement.outerHTML) {
+      part.replaceWith(replacement);
+    }
+  });
+}
+
+function reconcileRows(list: Element, going: HTMLElement[]) {
+  const wanted = new Set(going.map((row) => row.dataset.artifactId));
+  const shown = new Map<string | undefined, HTMLElement>();
+  for (const row of list.querySelectorAll<HTMLElement>(":scope > .library-row")) {
+    if (wanted.has(row.dataset.artifactId)) shown.set(row.dataset.artifactId, row);
+    else row.remove();
+  }
+  let next = list.firstElementChild;
+  for (const row of going) {
+    const kept = shown.get(row.dataset.artifactId);
+    if (kept === undefined) {
+      list.insertBefore(row, next);
+      continue;
+    }
+    if (kept !== next) list.insertBefore(kept, next);
+    reconcileRow(kept, row);
+    next = kept.nextElementSibling;
+  }
+}
+
 function show(statuses: LibraryStatuses) {
   if (!statuses.loaded) return;
   const going: HTMLElement[] = [];
@@ -83,9 +120,13 @@ function show(statuses: LibraryStatuses) {
   }
   const place = document.querySelector(".library-in-progress");
   if (place === null) return;
-  const shown = document.createElement("div");
-  if (going.length > 0) {
-    shown.append(
+  if (going.length === 0) {
+    place.replaceChildren();
+    return;
+  }
+  const list = place.querySelector(":scope > .library-part > .library-list");
+  if (list === null) {
+    place.replaceChildren(
       element(
         "section",
         { class: "library-part" },
@@ -93,8 +134,9 @@ function show(statuses: LibraryStatuses) {
         element("ol", { class: "library-list" }, ...going),
       ),
     );
+    return;
   }
-  if (shown.innerHTML !== place.innerHTML) place.replaceChildren(...shown.childNodes);
+  reconcileRows(list, going);
 }
 
 export function showRowStatuses(statuses: LibraryStatuses): void {

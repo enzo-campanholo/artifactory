@@ -84,7 +84,7 @@
         element(
           "p",
           { class: "library-status" },
-          `In progress · ${String(answered)} of ${String(total)} answered`,
+          `${String(answered)} of ${String(total)} answered`,
         ),
       ),
     );

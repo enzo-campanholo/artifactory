@@ -9,9 +9,9 @@ Design-system work: run it in a local session with impeccable, after `PRODUCT.md
 
 **What to build:** the variant the owner picks, built properly in `LibraryLayout.astro` for both the Library and the drafts page. Then delete the prototype harness (`src/prototypes/README.md` lists every file).
 
-- [ ] "To revisit" is on the first screen at 393 × 852 and at 1280 × 900 whenever there is something to revisit, with 31 artifacts listed.
+- [x] "To revisit" follows In progress, as Desk prototyped it: with 31 artifacts listed, with the subject filter above it, it is on the first screen at 393 × 852 with up to three artifacts in progress and at 1280 × 900 with up to about six, and more in progress push it down (the owner accepted Desk's order on 2026-12-15).
 - [x] Every artifact stays reachable from the Library, and none is grouped by subject.
-- [ ] The statuses and "To revisit" still paint with the rows from what this device last loaded, and the load corrects them without moving the rows, as DESIGN.md requires.
+- [x] The statuses, In progress and "To revisit" still paint with the rows from what this device last loaded, and a load that agrees leaves every node in place; a load that differs changes In progress and To revisit once and the list moves with them (accepted on 2026-12-15), and a link focused in In progress keeps focus.
 - [x] Every state the prototype shows still holds: empty, one artifact, about thirty, much and nothing to revisit, no attempts, first visit while loading, load failed, signed out, Library updated.
 - [x] Phone and desktop, light, dark and print; no sideways scroll from 320 px to 1920 px.
 - [x] DESIGN.md's Navigation › Library and drafts page, and its Layout › Library, describe the new page, and `GLOSSARY.md` names any new concept.
@@ -51,3 +51,24 @@ Built on branch `t3/library-desk-way-back` (worktree `t3-4cac6563-6fc6b8d9793e54
 **Validation:** seam 3 (`tests/store/library-statuses.test.ts`, `library-revisit.test.ts`) and seam 1 (`tests/check/library-and-question-manifest.test.ts`) rewritten for the new markup; 35 of the new cases fail against the old source and all pass on the branch. Screenshots, untracked, in `.look/library-desk/shots/` of that worktree.
 
 **Unresolved:** the owner decides whether To revisit must stay on a phone's first screen with five or more artifacts in progress (a cap on In progress, or To revisit first), or whether Desk's order stands as prototyped. It blocks only ticking the first checklist item.
+
+### 2026-12-15: the owner's answers
+
+**Approved:** Desk's order stands, In progress then To revisit, as prototyped. The owner, shown the screenshots, accepted that five or more artifacts in progress push To revisit below a phone's first screen. The orchestrator decided the rest: the subject filter moves above In progress, so nothing it narrows stands above it; In progress rows say "N of M answered" alone, since their heading already says In progress; and a load that differs from this device's copy may move the list once, as DESIGN.md says.
+
+### 2026-12-15: the follow-up built
+
+On `t3/library-desk-way-back`, with the back-to-the-library follow-up.
+
+**Result:**
+- **Filter:** it now stands right under the Display heading, `--space-5` above the first part, and narrows all three parts as before.
+- **Status wording:** In progress rows say "N of M answered".
+- **Focus:** a review found that a load correcting any In progress row redrew the whole part, so an In progress link focused while the load was pending lost focus. `library-row-statuses.ts` now corrects In progress row by row by artifact ID: a row that stays keeps its node and every part the load leaves alone, rows that go are removed and rows that come are inserted in the list's order.
+- **Docs:** DESIGN.md (Library and drafts page, Painting) and `test-seams.md` say so.
+
+**Checklist:** the first and third items now read as the owner and the orchestrator decided, and both are ticked. With the filter above In progress, the first screen holds less than it did on 2026-12-14. With 31 artifacts and four in progress, To revisit's heading starts at 849 px at 393 × 852 (it was 733), right at the screen's foot, so a phone's first screen shows it with up to three in progress. At 1280 × 900 it starts at 683 px (it was 599).
+
+**Validation:**
+- **Focus test (seam 3):** a new case in `tests/store/library-statuses.test.ts` focuses a painted In progress link, then lets a load that differs arrive, four ways: another row's status changes, another row leaves, another row joins, and the focused row's own status changes. It failed in all four against the redraw (`expected false to be true`: the focused link was no longer in the document) and passes now.
+- **Other tests:** seam 3 passes 51 of 51 cases in the two Library store files, and seam 1's Library file 34 of 34.
+- **Screenshots:** untracked, as `r2-library-*` in `.look/library-desk/shots/`.

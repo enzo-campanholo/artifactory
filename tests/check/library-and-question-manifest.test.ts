@@ -395,10 +395,11 @@ describe("a repo with published artifacts and drafts, some with questions", () =
       expect(links(drafts)).toEqual(["/integrais/", "/genetica/"]);
     });
 
-    it("holds the places of In progress and To revisit, empty, above the list under its heading", async () => {
+    it("holds the places of In progress and To revisit, empty, above the list under its heading, with the subject filter above all three", async () => {
       const inProgress = { part: "library-in-progress", empty: true };
       const revisit = { part: "library-revisit", empty: true };
       expect(parts(await builtPage(""))).toEqual([
+        { part: "library-filter", empty: false },
         inProgress,
         revisit,
         { part: "All artifacts", empty: false },
@@ -843,26 +844,21 @@ describe("a repo with published artifacts and drafts, some with questions", () =
     const toLibrary = { href: "/", en: "Library", pt: "Biblioteca" };
     const toDrafts = { href: "/drafts/", en: "Drafts", pt: "Rascunhos" };
 
-    it("leads where the running head's back link does, from the contents sheet, the rail's contents and the end of the page", async () => {
+    it("leads where the running head's back link does, from the contents sheet and the rail's contents, and not from the end of the page", async () => {
       const everywhere = (to: typeof toLibrary) =>
-        ["running head", "contents rail", "end of the page", "contents sheet"].map((place) => ({
-          place,
-          ...to,
-        }));
+        ["running head", "contents rail", "contents sheet"].map((place) => ({ place, ...to }));
       expect(await waysBack("eigenvalues"), "with contents and questions").toEqual(
         everywhere(toLibrary),
       );
       expect(await waysBack("genetica"), "a draft with contents").toEqual(everywhere(toDrafts));
     });
 
-    it("ends an artifact without contents at the end of the page, questions or none", async () => {
+    it("leaves an artifact without contents only the running head's back link, questions or none", async () => {
       const top = { place: "running head", ...toLibrary };
-      const end = { place: "end of the page", ...toLibrary };
-      expect(await waysBack("derivadas"), "with questions").toEqual([top, end]);
-      expect(await waysBack("bases-nitrogenadas"), "without questions").toEqual([top, end]);
+      expect(await waysBack("derivadas"), "with questions").toEqual([top]);
+      expect(await waysBack("bases-nitrogenadas"), "without questions").toEqual([top]);
       expect(await waysBack("integrais"), "a draft").toEqual([
         { place: "running head", ...toDrafts },
-        { place: "end of the page", ...toDrafts },
       ]);
     });
   });

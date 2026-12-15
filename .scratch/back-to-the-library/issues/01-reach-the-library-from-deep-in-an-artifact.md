@@ -9,7 +9,7 @@ Design-system work: run it in a local session with impeccable, after `PRODUCT.md
 
 **What to build:** a way back to the Library that is in reach from anywhere in the artifact, on phone and desktop.
 
-- [ ] From any scroll position, the owner reaches the Library in one action, without scrolling.
+- [x] From any scroll position, the owner reaches the Library from Contents, as the owner directed: on a phone a flick up to bring the bar back, Sumário, then the link in the sheet's header; on a desktop the link under the rail's contents, always in view. An artifact with neither Contents nor a bar keeps only the running head's link (the owner accepted this on 2026-12-15).
 - [x] A draft leads back to the drafts page instead, as the running head's link does.
 - [x] A visitor's form gets no such link, as its running head has none.
 
@@ -54,3 +54,25 @@ A visitor's form shows none of the three (and keeps the running head's place emp
 **Validation:** seam 1 (`tests/check/library-and-question-manifest.test.ts`) checks every way back's place, target and labels for a published artifact with Contents, a draft with Contents, artifacts without Contents with and without questions, and a draft without Contents; they fail against the old frame and pass on the branch. A visitor's form hides the links by CSS, which happy-dom doesn't apply, so the screenshots show it. Screenshots, untracked, in `.look/library-desk/shots/` of that worktree (`back-*`).
 
 **Unresolved:** the owner confirms the screenshots of the built way back. It blocks merging this ticket only.
+
+### 2026-12-15: the owner's answers
+
+**Approved:** the way back lives only inside Contents: in the phone sheet's header and under the desktop rail's contents, as built. The owner, shown the screenshots, dropped the end-of-page link and the ending it gave artifacts without questions (the 4px rule and the link alone); those artifacts end as they did before. An artifact with neither Contents nor a bar keeps only the running head's link, which the owner accepted, since those pages are short.
+
+### 2026-12-15: the follow-up built
+
+On `t3/library-desk-way-back`, with the Library's follow-up.
+
+**Result:**
+- **End of the page:** `ArtifactFrame.astro` no longer puts the way back at the end of the page, nor an end of the page on an artifact without questions. The catalog's "short" page is back to its old text, and the "visitor" page names only the contents.
+- **Sheet header:** a review found that opening the sheet near the end of a long artifact scrolls the whole sheet to centre the current section, which took the header, the way back and the autofocused Fechar out of view. The sheet's header now stays at the top while the sections scroll. The body's top padding moved into the header, and so did the first section's top rule, which is now the header's bottom rule, so at rest the sheet reads as before. The sheet's `scroll-padding` keeps a section the keyboard reaches clear of the header.
+- **Docs:** DESIGN.md (Phone layout, The way back, the visitor's page, The end of the page) and `.impeccable/design.json` say so.
+
+**Checklist:** the first item now reads as the owner directed and is ticked.
+
+**Validation:**
+- **Seam 1:** `tests/check/library-and-question-manifest.test.ts` checks that an artifact or draft with Contents has the way back in the running head, the rail and the sheet and nowhere else, and that one without Contents, with or without questions, has only the running head's link. It passes 34 of 34.
+- **Screenshots** (untracked, in `.look/library-desk/shots/`):
+  - **The sample's sheet opened at section 11:** at 393 × 852 every section fits, so the sheet doesn't scroll. At 393 × 667 it scrolls 114 px, and at 320 × 852 29 px. In each, the header stays at the sheet's top, focus is on Fechar and in view, and section 11 is clear of the header (`r2-sheet-*`).
+  - **The rail at 1280 px:** `r2-rail-*`.
+  - **The end of the page with no way back:** `r2-end-393-light`.
