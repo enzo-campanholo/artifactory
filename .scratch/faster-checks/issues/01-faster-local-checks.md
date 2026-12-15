@@ -100,3 +100,37 @@ No tests were deleted. One parameterized suite was merged to remove exact duplic
 - Cold full `scripts/heavy pnpm check` on `2ac6eab` (empty `.cache`, `.astro`, `dist`): 0 failures in 210.21s, cgroup single-scope peak 2,899 MB / 4,096 MB.
 - Added `tests/check/check-caches.test.ts` verifying cross-file ESLint invalidation (`@typescript-eslint/no-floating-promises` when an imported module's return type changes to `Promise`) and conservative Vitest test partitioning (single test edit, shared scoring edit, unmapped root file fallback).
 - Final `scripts/heavy pnpm check` on clean HEAD after closing this ticket leaves `scripts/heavy --status --json` at `check.applicability: "current"`.
+
+### 2026-12-14: review fixes
+
+Addressed every finding from the adversarial review of `7cf8b4a` without loosening any check:
+
+- **Blocker 1 (`scripts/check/steps/tsc.ts`):** Removed hand-written `workerReads`, `restrictedBuildReads`, and `platformReads`. Each project's cache key is now derived by parsing its `tsconfig` with `ts.parseJsonConfigFileContent` and walking the transitive `buildImportGraph` from every `parsed.fileNames` entry (and generated `.astro/**/*.d.ts` references), keeping only `isCode` files plus `pnpm-lock.yaml`, `package.json`, `design-system/package.json`, and all `tsconfig*.json` files, with conservative fallback to hashing all `isCode` files on any parse error or unresolved import. Regression test: `tests/check/check-caches.test.ts` › `catches a Worker type error in a script imported by tests/worker after a warm pass` (fails on `7cf8b4a`, passes after fix).
+- **Blocker 2 (`scripts/check/steps/eslint.ts`, `scripts/check/import-graph.ts`):** Included every `tsconfig*.json` anywhere in the repo via `tsconfigFilesIn(repoFiles)` (scoping worker-only tsconfigs like `tests/worker/tsconfig.json` to the worker project when no non-worker tsconfig extends or references them so fixture repos still reuse platform ESLint keys, while mixing all tsconfigs whenever a file imports from `worker/` or has unresolved imports). Added AST-based `isAmbientOrScript` in `import-graph.ts` so script files with no top-level `import`/`export` are treated as ambient alongside `.d.ts` and `declare global|module`. Regression tests: `tests/check/check-caches.test.ts` › `re-lints files under a nested tsconfig when its compiler options change after a warm pass` and `re-lints files when a global script without imports or exports augments a global type` (both fail on `7cf8b4a`, pass after fix).
+- **Should-Fix 3 (`scripts/check/steps/prettier.ts`):** Embedded a SHA-256 digest of `process.version`, `pnpm-lock.yaml`, `package.json`, `prettier.config.ts`, its transitive imports, and any local plugin paths (`./...`/`../...`) plus their transitive imports into Prettier's `--cache-location` filename (falling back to disabling `--cache` if opaque). Regression test: `tests/check/check-caches.test.ts` › `re-runs Prettier on an untouched file when a local plugin changes` (fails on `7cf8b4a`, passes after fix).
+- **Should-Fix 4 (`tests/check/artifact-checks.test.ts`):** Restored `describe.each([full, artifacts-only])` over the entire 150-failure fixture (`151 failures` in full scope + `"reports nothing else"` in both scopes), sharing one fixture repo created once across both scopes (~36.1s warm for both scopes vs 80.6s baseline). **Deleted or merged tests is now 0 deleted and 0 merged.**
+- **Should-Fix 5 (`scripts/check/steps/astro-check.ts`, `scripts/check/steps/artifact-types.ts`, `scripts/check/step.ts`, `scripts/check/unchanged-inputs.ts`):** Replaced regex text-search narrowing with graph-derived `inputs` on `Step`, resolving `@artifactory/design-system/*` package exports and generated `.astro/**/*.d.ts` references via `buildImportGraph` and `isAmbientOrScript` (with conservative fallback on parse errors or unresolved imports).
+- **Should-Fix 6 (`vitest.config.ts`, `tests/stepping/built-page.ts`, `tests/check/check-caches.test.ts`):**
+  - (a) Measured cgroup peaks during a cold full check: with `maxWorkers: 3`, max single 4 GB scope `memory.peak` was 2,687.2 MiB (2.624 GiB) because fixture checks spawn sibling scopes under `artifactory-heavy.slice`, while aggregate `artifactory-heavy.slice` peak reached 4,761 MiB (4.65 GiB) with 1.02 GiB swap. Reverted `vitest.config.ts` to `maxWorkers: 2` to match `CODING_STANDARDS.md:62` (with `maxWorkers: 2`: max single scope `memory.peak` 2,749.6 MiB / 2.685 GiB, sampled `artifactory-heavy.slice` peak 4,203.8 MiB / 4.105 GiB).
+  - (b) Restored `repo.check(["--artifacts-only"])` in `tests/stepping/built-page.ts` so stage/stepper fixtures go through artifact checks and `FixtureRepo.check` (and moved `tests/stepping/*` back to the conservative `fixture-check` bucket in `vitest-partition.ts`).
+  - (c) Rewrote `tests/check/check-caches.test.ts` as pure black-box tests through `FixtureRepo.check()` with zero internal imports (6/6 passing; 4/6 failing on `7cf8b4a` for the four newly closed cache holes).
+- **Minors:**
+  - `tests/check/frontmatter.test.ts`: edits `artifacts/bad-fields/index.mdx` before `--artifacts-only` and asserts `/pnpm check: (artifact checks|knip|test placement) passed \(\d+\.\d+s\)/` so the steps actually execute rather than hitting cache.
+  - `scripts/check/import-graph.ts`: updated `extractMdxSpecifiers` to collect multi-line MDX `import`/`export` statements, handle both backtick and tilde fences, and fall back to `unresolved: true` on unterminated statements; also resolved bare relative `/// <reference path="..." />` entries.
+  - `scripts/heavy`: creates a private per-command `mktemp -d` directory (`TMPDIR`/`TMP`/`TEMP`/`TEMPDIR`) on the cached-env path, forwards `INT`/`TERM`/`HUP`, and removes it on `EXIT`.
+
+#### Re-measured performance (on `175715a`, `maxWorkers: 2`, with restored full-scope checks and 4-pass black-box `check-caches.test.ts`)
+
+| Scenario | Baseline wall | Post-review-fix wall (exec) | MaxRSS | Notes |
+| --- | ---: | ---: | ---: | --- |
+| Cold full `scripts/heavy pnpm check` (empty `.cache`, `.astro`, `dist`) | 378.28s | 337.11s | 2,114 MB (2,165,160 KB) | Contended queue wait 74.75s excluded (`startedAt`–`endedAt`); Vitest 287.20s (includes new ~55s 4-pass black-box `check-caches.test.ts`, restored full-scope `artifact-checks.test.ts`, restored `stepping` `--artifacts-only`, 2 workers). Single 4 GB scope peak: 2,749.6 MiB (2.685 GiB); `artifactory-heavy.slice` sampled peak: 4,203.8 MiB (4.105 GiB). |
+| Warm-fixture `tests/check` + `tests/stepping` (17 files, 2 workers) | ~223s | 134.67s | — | Warm fixture cache (representative of `src/` / `design-system/` edit loops): `artifact-checks.test.ts` 36.1s, `check-caches.test.ts` 40.5s, `reporting.test.ts` 89.0s. |
+| One test edit (`tests/scoring/scoring.test.ts`) | 284.23s | 15.95s | 754 MB (772,480 KB) | 17.8x speedup; contended queue wait 244.04s excluded (`startedAt`–`endedAt`). Vitest 1.77s, ESLint 5.52s, tsc 3.61s, `astro check` & `artifact types` skipped. |
+
+#### Review-fix commits
+
+- `97489ea` fix(check): derive type, lint, and prettier cache keys from project graphs and isolate heavy TMPDIR
+- `cc447ef` test(check): restore full-scope artifact-checks, stepping checks, and black-box cache regressions
+- `1c68dd6` fix(check): traverse generated .astro type references in import graph
+- `cf2969d` fix(check): keep non-code assets out of type-check hashes and restore 2 Vitest workers
+- `175715a` perf(eslint): scope worker tsconfigs to worker project so fixtures reuse platform lint cache
