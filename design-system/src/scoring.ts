@@ -142,5 +142,3 @@ export function summarize(answers: Answer[], questions: Question[]): Summary {
     finished: answered === questions.length,
   };
 }
-
-export { toRevisit } from "./revisit.ts";

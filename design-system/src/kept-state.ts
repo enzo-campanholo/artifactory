@@ -2,8 +2,6 @@ import { addToAttempts, type SavedAnswer, type SavedAttempt } from "./saved-stat
 import { forgetKeptState, keeping, keptPrefix, markOwner } from "./kept-library.ts";
 import type { Transport } from "./transport.ts";
 
-export { keptLibraryTransport, keptSummariesKey, ownerMarkKey } from "./kept-library.ts";
-
 const keptAttemptsKey = (artifactId: string) => `${keptPrefix}artifact-state:${artifactId}`;
 
 export function keptAttempts(artifactId: string): SavedAttempt[] {

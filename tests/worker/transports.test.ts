@@ -1,4 +1,5 @@
-import { httpLibraryTransport, httpTransport } from "@artifactory/design-system/http-transports";
+import { httpLibraryTransport } from "@artifactory/design-system/http-library-transport";
+import { httpTransport } from "@artifactory/design-system/http-transports";
 import type { SavedAnswer } from "@artifactory/design-system/saved-state";
 import type { Answer } from "@artifactory/design-system/scoring";
 import { exports } from "cloudflare:workers";

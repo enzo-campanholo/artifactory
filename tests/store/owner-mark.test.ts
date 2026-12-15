@@ -1,4 +1,5 @@
-import { keptLibraryTransport, keptTransport } from "@artifactory/design-system/kept-state";
+import { keptLibraryTransport } from "@artifactory/design-system/kept-library";
+import { keptTransport } from "@artifactory/design-system/kept-state";
 import { memoryLibraryTransport } from "@artifactory/design-system/library-statuses";
 import { afterEach, expect, test } from "vitest";
 import {

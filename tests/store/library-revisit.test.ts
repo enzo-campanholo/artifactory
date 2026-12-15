@@ -1,5 +1,5 @@
 import "@artifactory/design-system/library-revisit";
-import { keptSummariesKey } from "@artifactory/design-system/kept-state";
+import { keptSummariesKey } from "@artifactory/design-system/kept-library";
 import paintFromKeptCopy from "@artifactory/design-system/library-revisit-paint?raw";
 import {
   memoryLibraryTransport,

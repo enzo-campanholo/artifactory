@@ -1,16 +1,13 @@
 import "@artifactory/design-system/state-notices";
-import {
-  keptAttempts,
-  keptSummariesKey,
-  keptTransport,
-} from "@artifactory/design-system/kept-state";
+import { keptSummariesKey } from "@artifactory/design-system/kept-library";
+import { keptAttempts, keptTransport } from "@artifactory/design-system/kept-state";
 import {
   memoryLibraryTransport,
   startLibraryStatuses,
   type LibraryStatuses,
 } from "@artifactory/design-system/library-statuses";
 import { showRowStatuses } from "@artifactory/design-system/library-row-statuses";
-import { startLibraryPage } from "@artifactory/design-system/page-start";
+import { startLibraryPage } from "@artifactory/design-system/library-start";
 import paintFromKeptCopy from "@artifactory/design-system/library-row-statuses-paint?raw";
 import type { SavedAttempt } from "@artifactory/design-system/saved-state";
 import type { Summary } from "@artifactory/design-system/scoring";

@@ -7,10 +7,10 @@ import {
   type SavedAnswer,
   type SavedAttempt,
 } from "./saved-state.ts";
+import { toRevisit } from "./revisit.ts";
 import {
   currentMark,
   summarize,
-  toRevisit,
   type Answer,
   type Json,
   type Mark,

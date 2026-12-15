@@ -1,6 +1,7 @@
-import { keptAttempts, keptSummariesKey } from "@artifactory/design-system/kept-state";
+import { keptSummariesKey } from "@artifactory/design-system/kept-library";
+import { keptAttempts } from "@artifactory/design-system/kept-state";
 import { memoryLibraryTransport } from "@artifactory/design-system/library-statuses";
-import { startLibraryPage } from "@artifactory/design-system/page-start";
+import { startLibraryPage } from "@artifactory/design-system/library-start";
 import { afterEach, expect, test, vi } from "vitest";
 import {
   artifactId,

@@ -1,8 +1,5 @@
-import {
-  keptAttempts,
-  keptSummariesKey,
-  keptTransport,
-} from "@artifactory/design-system/kept-state";
+import { keptSummariesKey } from "@artifactory/design-system/kept-library";
+import { keptAttempts, keptTransport } from "@artifactory/design-system/kept-state";
 import type { SavedAttempt } from "@artifactory/design-system/saved-state";
 import type { Store } from "@artifactory/design-system/state";
 import { afterEach, expect, test, vi } from "vitest";

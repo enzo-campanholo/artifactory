@@ -1,6 +1,6 @@
 import { expect, vi } from "vitest";
+import { startArtifactPage } from "@artifactory/design-system/artifact-start";
 import { keptTransport } from "@artifactory/design-system/kept-state";
-import { startArtifactPage } from "@artifactory/design-system/page-start";
 import type { SavedAttempt } from "@artifactory/design-system/saved-state";
 import type { Question } from "@artifactory/design-system/scoring";
 import {

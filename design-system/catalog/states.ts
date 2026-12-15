@@ -1,4 +1,4 @@
-import { startArtifactPage } from "../src/page-start.ts";
+import { startArtifactPage } from "../src/artifact-start.ts";
 import type { SavedAttempt } from "../src/saved-state.ts";
 import type { Answer, NumericKey, Question } from "../src/scoring.ts";
 import { memoryTransport, startStore, type Store } from "../src/state.ts";

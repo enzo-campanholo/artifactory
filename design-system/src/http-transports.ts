@@ -2,8 +2,6 @@ import { loadOverHttp, requestHeaders } from "./http-library-transport.ts";
 import type { ArtifactState, SavedAnswer } from "./saved-state.ts";
 import type { Transport } from "./transport.ts";
 
-export { httpLibraryTransport } from "./http-library-transport.ts";
-
 export function httpTransport(): Transport {
   const statePath = (artifactId: string) => `/api/state/${encodeURIComponent(artifactId)}`;
   return {
