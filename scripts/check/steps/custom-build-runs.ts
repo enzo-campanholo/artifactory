@@ -172,7 +172,7 @@ function writtenResultDifferences(written: Written, last: Shown): string[] {
   const fix = "write the tables as the first example leaves them";
   return written.tables.flatMap(({ columns, rows }, table) => {
     const lastRows = (last.tables[table] ?? []).map((cells) =>
-      cells.map(({ text }) => text.replace(/\s+/g, " ")),
+      cells.map(({ text }) => text.replaceAll("\u00a0", " ")),
     );
     return Array.from({ length: Math.max(rows.length, lastRows.length) }, (_, row) => {
       const asWritten = rows[row];
