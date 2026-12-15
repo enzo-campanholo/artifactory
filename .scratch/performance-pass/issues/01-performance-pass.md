@@ -253,3 +253,9 @@ Owner: the continuation implementation session; no delegated agents. Where: `t3/
 **Breaches fixed:** the unthrottled artifact slowdown came from `a29cfa2`'s paint model (fixed by `996091d`) and the STIX Two Math split's two faces in one family (fixed by `52a8fcc`); the mobile CLS from the same paint model; 404 mobile TTI is noise (197.3 → 198.6 ms, p = 0.31, 15 runs).
 
 Full `scripts/heavy pnpm check`: 0 failures, `applicability: current`. The ticket stays `claimed` for review. Before any merge, `LibraryLayout.astro` rebases onto the Library branch, which merges first.
+
+### 2026-12-15: handoff (verifier fixes, in progress)
+
+Owner: the continuation implementation session. Where: `t3/performance-pass`, rebased onto `main` at `1603c77`.
+Done: the verifier's six fixes, one commit each (D2 faces kept where the page's Archivo lacks a character; the `/_astro/*` immutable header removed; only fonts kept out of Vite's inlining; a saved answer shown again over a restored control; Recursive's whole weight axis; the re-export shims dropped), the rebase, and a passing full check on it. Fonts match `1603c77` on every page (`.look/perf/verify-fixes/fonts-main1603-head2.txt`).
+Running: speed compare and pixel diff against `1603c77`. Next: rewrite this ticket's tables against `1603c77` (bytes in `.look/perf/verify-fixes/bytes-main1603-head2.txt`), full check.
