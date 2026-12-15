@@ -12,7 +12,7 @@ export type HtmlToken =
       insertAt: number;
     }
   | { kind: "close"; name: string; depth: number; start: number; end: number }
-  | { kind: "text"; raw: string; decoded: string; depth: number; start: number; end: number }
+  | { kind: "text"; decoded: string; depth: number; start: number; end: number }
   | {
       kind: "raw";
       name: "script" | "style";
@@ -90,7 +90,6 @@ export function* scanHtml(html: string): Generator<HtmlToken> {
     if (pendingText === undefined) return;
     queue.push({
       kind: "text",
-      raw: html.slice(pendingText.start, pendingText.end + 1),
       decoded: pendingText.decoded,
       depth: pendingText.depth,
       start: pendingText.start,
@@ -214,24 +213,6 @@ export function* scanHtml(html: string): Generator<HtmlToken> {
   parser.end();
   flushText();
   if (queue.length > 0) yield* queue;
-}
-
-export function decodeHtmlEntities(text: string): string {
-  if (!text.includes("&")) return text;
-  return text
-    .split("<")
-    .map((part) => {
-      if (!part.includes("&")) return part;
-      let decoded = "";
-      const parser = new Parser({
-        ontext(chunk) {
-          decoded += chunk;
-        },
-      });
-      parser.end(part);
-      return decoded;
-    })
-    .join("<");
 }
 
 export function applyReplacements(html: string, edits: readonly Replacement[]): string {
