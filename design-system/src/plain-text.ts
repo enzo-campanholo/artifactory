@@ -1,20 +1,11 @@
+import { scanHtml } from "./html-reader.ts";
+
 interface Tag {
   name: string;
   children: (Tag | string)[];
 }
 
-const voidElements = new Set(["br", "img", "wbr", "mspace"]);
-
-// Astro escapes only `&` and `"` in attribute values, so a value can hold a `>`.
-const token = /<(\/?)([a-zA-Z][\w-]*)(?:[^>"']|"[^"]*"|'[^']*')*?(\/?)>|([^<]+)/g;
-
-const entities = new Map([
-  ["amp", "&"],
-  ["lt", "<"],
-  ["gt", ">"],
-  ["quot", '"'],
-  ["apos", "'"],
-]);
+const mathVoidElements = new Set(["mspace"]);
 
 function zipped(from: string, to: string): Map<string, string> {
   const targets = Array.from(to);
@@ -35,27 +26,19 @@ export function plainText(html: string): string {
 function parsed(html: string): Tag {
   const root: Tag = { name: "", children: [] };
   const open = [root];
-  for (const [, closing, written = "", selfClosing, text] of html.matchAll(token)) {
+  for (const token of scanHtml(html)) {
     const parent = open.at(-1) ?? root;
-    const name = written.toLowerCase();
-    if (text !== undefined) parent.children.push(decoded(text));
-    else if (closing === "/") {
-      while (open.length > 1 && open.pop()?.name !== name);
-    } else {
-      const tag: Tag = { name, children: [] };
+    if (token.kind === "text") {
+      parent.children.push(token.decoded);
+    } else if (token.kind === "close") {
+      while (open.length > 1 && open.pop()?.name !== token.name);
+    } else if (token.kind === "open") {
+      const tag: Tag = { name: token.name, children: [] };
       parent.children.push(tag);
-      if (selfClosing !== "/" && !voidElements.has(name)) open.push(tag);
+      if (!token.selfClosing && !mathVoidElements.has(token.name)) open.push(tag);
     }
   }
   return root;
-}
-
-function decoded(text: string): string {
-  return text.replace(/&(#x[\da-f]+|#\d+|[a-z]+);/gi, (written, name: string) => {
-    if (/^#x/i.test(name)) return String.fromCodePoint(Number.parseInt(name.slice(2), 16));
-    if (name.startsWith("#")) return String.fromCodePoint(Number(name.slice(1)));
-    return entities.get(name) ?? written;
-  });
 }
 
 function spoken(node: Tag | string): string {

@@ -5,7 +5,12 @@ import { attemptLabels } from "./attempt-labels.ts";
 import AttemptsPanel from "./AttemptsPanel.astro";
 import Bilingual from "./Bilingual.astro";
 import ThemeEye from "./ThemeEye.astro";
-import { outline, sectionsForContents, type Heading } from "./artifact-outline.ts";
+import {
+  firstSectionOffset,
+  outline,
+  sectionsForContents,
+  type Heading,
+} from "./artifact-outline.ts";
 import { shortDate } from "./dates.ts";
 import { questionAnchor, questionsBlock } from "./question-markers.ts";
 import {
@@ -45,9 +50,9 @@ const hasRail = hasQuestions || hasContents;
 const Attempt = hasQuestions ? "artifact-attempt" : "div";
 
 // The lede is everything before the first section, so the folded contents can follow it.
-const firstSection = /<h2\b[^>]*\sid="/.exec(content);
-const lede = firstSection === null ? content : content.slice(0, firstSection.index);
-const body = firstSection === null ? "" : content.slice(firstSection.index);
+const firstSection = firstSectionOffset(content);
+const lede = firstSection === undefined ? content : content.slice(0, firstSection);
+const body = firstSection === undefined ? "" : content.slice(firstSection);
 
 const counted = (count: number, en: [string, string], pt: [string, string]) => ({
   en: `${String(count)} ${count === 1 ? en[0] : en[1]}`,
