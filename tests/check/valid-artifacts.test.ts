@@ -1835,7 +1835,7 @@ describe("a repo of valid artifacts, one renamed twice and back, and two just sc
   let run: CheckRun;
   let scaffolds: CommandRun[];
   let refusals: CommandRun[];
-  let today: Date;
+  let daysOfTheScaffolds: Date[];
 
   beforeAll(async () => {
     repo = await createFixtureRepo({
@@ -1865,8 +1865,11 @@ describe("a repo of valid artifacts, one renamed twice and back, and two just sc
     await succeeds(
       repo.run(process.execPath, ["scripts/rename.ts", "calculo-de-derivadas", "derivada"]),
     );
-    // pnpm new stamps the owner's day in São Paulo, whatever the machine's time zone.
-    today = new Date(new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" }));
+    // pnpm new stamps the owner's day in São Paulo, whatever the machine's time zone, and the
+    // scaffolds may run either side of midnight there.
+    const dayInSaoPaulo = () =>
+      new Date(new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" }));
+    const dayBefore = dayInSaoPaulo();
     scaffolds = [
       await repo.run("pnpm", ["new", "termodinamica", "--subject", "Física", "--lang", "pt-BR"]),
       await repo.run(process.execPath, [
@@ -1879,6 +1882,7 @@ describe("a repo of valid artifacts, one renamed twice and back, and two just sc
         "--draft",
       ]),
     ];
+    daysOfTheScaffolds = [dayBefore, dayInSaoPaulo()];
     refusals = [
       await repo.run(process.execPath, [
         "scripts/new.ts",
@@ -2760,24 +2764,32 @@ describe("a repo of valid artifacts, one renamed twice and back, and two just sc
       const frontmatterOf = async (slug: string) =>
         parseFrontmatter(await readFile(join(repo.root, `artifacts/${slug}/index.mdx`), "utf8"))
           .frontmatter;
-      const { id: termodinamicaId, ...termodinamica } = await frontmatterOf("termodinamica");
-      const { id: krebsCycleId, ...krebsCycle } = await frontmatterOf("krebs-cycle");
+      const {
+        id: termodinamicaId,
+        published: termodinamicaPublished,
+        ...termodinamica
+      } = await frontmatterOf("termodinamica");
+      const {
+        id: krebsCycleId,
+        published: krebsCyclePublished,
+        ...krebsCycle
+      } = await frontmatterOf("krebs-cycle");
       expect(scaffolds.map(({ exitCode }) => exitCode)).toEqual([0, 0]);
       expect(termodinamicaId).toMatch(/^[a-z0-9]{8}$/);
       expect(krebsCycleId).toMatch(/^[a-z0-9]{8}$/);
       expect(krebsCycleId).not.toBe(termodinamicaId);
+      expect(daysOfTheScaffolds).toContainEqual(termodinamicaPublished);
+      expect(daysOfTheScaffolds).toContainEqual(krebsCyclePublished);
       expect(termodinamica).toEqual({
         title: "Termodinamica",
         subject: "Física",
         lang: "pt-BR",
-        published: today,
         draft: false,
       });
       expect(krebsCycle).toEqual({
         title: "Krebs cycle",
         subject: "Bioquímica",
         lang: "en",
-        published: today,
         draft: true,
       });
     });
