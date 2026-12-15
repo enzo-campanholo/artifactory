@@ -633,7 +633,7 @@ type GivenField = Typed["input"]["fields"][number];
 const fieldsProblems = (input?.fields ?? []).map(fieldPropsProblems);
 // A catalog page's builds sit in `catalog/`, as an artifact's sit beside its entry.
 const slug = Astro.params.slug;
-const content = (await Astro.slots.render("default")) ?? "";
+const content = Astro.slots.has("default") ? await Astro.slots.render("default") : "";
 const buildFile = `/${slug === undefined ? "design-system/catalog" : `artifacts/${slug}`}/${build}.build.ts`;
 const problems = [
   ...(existsSync(join(process.cwd(), buildFile))
