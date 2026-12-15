@@ -1,5 +1,11 @@
 import { escapedAttribute } from "./html-attributes.ts";
-import { applyReplacements, scanHtml, type Replacement } from "./html-reader.ts";
+import {
+  applyReplacements,
+  scanHtml,
+  tokensOf,
+  type HtmlSource,
+  type Replacement,
+} from "./html-reader.ts";
 
 // `ptOf` is "of" in Portuguese, agreeing with the label's gender: "Demonstração do Teorema 2.1" but
 // "Demonstração da Proposição 3.2".
@@ -95,11 +101,13 @@ export function statementParts({
 }
 
 export function withRunInLabel(content: string, label: string): string {
-  const first = scanHtml(content)[0];
-  if (first?.kind === "open" && first.name === "p" && first.start === 0) {
-    return applyReplacements(content, [
-      { start: first.end + 1, end: first.end + 1, text: `${label} ` },
-    ]);
+  for (const first of scanHtml(content)) {
+    if (first.kind === "open" && first.name === "p" && first.start === 0) {
+      return applyReplacements(content, [
+        { start: first.end + 1, end: first.end + 1, text: `${label} ` },
+      ]);
+    }
+    break;
   }
   return `<p>${label}</p>${content}`;
 }
@@ -164,7 +172,7 @@ function hasClass(attributes: ReadonlyMap<string, string>, name: string): boolea
 // A statement's number is the one the frame wrote on its first child, and a statement elsewhere has
 // none. A proof follows its statement when the main column's element before it is the statement it
 // proves.
-function scanStatements(content: string): {
+function scanStatements(source: HtmlSource): {
   inOrder: NumberedStatement[];
   statements: Map<string, NumberedStatement>;
   proofs: ScannedProof[];
@@ -184,7 +192,7 @@ function scanStatements(content: string): {
   let previousStatement: string | undefined;
   let unnumbered: { statement: NumberedStatement; depth: number } | undefined;
 
-  for (const token of scanHtml(content)) {
+  for (const token of tokensOf(source)) {
     if (token.kind === "close") {
       if (openProofs.at(-1)?.depth === token.depth) openProofs.pop();
       if (openNumberSlot?.depth === token.depth) {
@@ -324,12 +332,12 @@ export interface ProofOnPage {
   proves: StatementKind | undefined;
 }
 
-export function pageStatements(html: string): {
+export function pageStatements(source: HtmlSource): {
   statements: StatementOnPage[];
   proofs: ProofOnPage[];
   unresolvedCitations: string[];
 } {
-  const { inOrder, statements, proofs, numberSlots, unresolvedCitations } = scanStatements(html);
+  const { inOrder, statements, proofs, numberSlots, unresolvedCitations } = scanStatements(source);
   const numbered = new Set(
     numberSlots.flatMap(({ id, innerStart, innerEnd }) => (innerEnd > innerStart ? [id] : [])),
   );

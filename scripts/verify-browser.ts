@@ -52,23 +52,23 @@ try {
     `missing built page: ${join(dist, slug, "index.html")}; build it before running this command`,
   );
 }
-const tokens = scanHtml(html);
-const htmlTag = tokens.find((token) => token.kind === "open" && token.name === "html");
-const language = htmlTag?.kind === "open" ? htmlTag.attributes.get("lang") : undefined;
+let language: string | undefined;
+const moduleSources: string[] = [];
+for (const token of scanHtml(html)) {
+  if (token.kind === "open" && token.name === "html" && language === undefined) {
+    language = token.attributes.get("lang");
+  } else if (
+    token.kind === "raw" &&
+    token.name === "script" &&
+    token.attributes.get("type")?.toLowerCase() === "module" &&
+    token.attributes.get("blocking")?.toLowerCase() === "render"
+  ) {
+    const src = token.attributes.get("src");
+    if (src?.startsWith("/") === true) moduleSources.push(src);
+  }
+}
 if (language !== "en" && language !== "pt-BR")
   invalid("built artifact must have document language en or pt-BR");
-const moduleSources = tokens.flatMap((token) => {
-  if (
-    token.kind !== "raw" ||
-    token.name !== "script" ||
-    token.attributes.get("type")?.toLowerCase() !== "module" ||
-    token.attributes.get("blocking")?.toLowerCase() !== "render"
-  ) {
-    return [];
-  }
-  const src = token.attributes.get("src");
-  return src?.startsWith("/") === true ? [src] : [];
-});
 let modulePath: string | undefined;
 for (const src of moduleSources) {
   let source: string;

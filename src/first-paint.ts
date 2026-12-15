@@ -2,7 +2,9 @@ import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
   applyReplacements,
-  scanHtml,
+  tokensOf,
+  type HtmlSource,
+  type HtmlToken,
   type Replacement,
 } from "@artifactory/design-system/html-reader";
 import type { BuiltArtifact, BuiltPage } from "./built-output.ts";
@@ -13,6 +15,11 @@ import type { Failure } from "./check-failure.ts";
 // parsed page before running them, while `blocking="render"` holds the first paint only for a
 // script in `<head>`. On a cold cache the first paint waits for the scripts' network.
 type Held = { html: string } | { problem: string };
+
+export interface PlannedFirstPaint {
+  sourceHtml: string;
+  result: Held;
+}
 
 const modulePrefix = '<script type="module"';
 
@@ -25,19 +32,26 @@ function withRenderBlocking(html: string, start: number, tagEnd: number, end: nu
   return `${script.slice(0, insertAt)} blocking="render"${script.slice(insertAt)}`;
 }
 
-function held(html: string): Held {
-  const tokens = scanHtml(html);
-  const headClose = tokens.find((token) => token.kind === "close" && token.name === "head");
-  if (headClose === undefined) {
-    return { problem: "no `</head>` to move the artifact page's scripts into" };
-  }
-  const scripts = tokens.filter(
-    (token): token is Extract<(typeof tokens)[number], { kind: "raw" }> =>
+function held(html: string, source: HtmlSource = html): Held {
+  let headClose: Extract<HtmlToken, { kind: "close" }> | undefined;
+  const scripts: Extract<HtmlToken, { kind: "raw" }>[] = [];
+  for (const token of tokensOf(source)) {
+    if (headClose === undefined) {
+      if (token.kind === "close" && token.name === "head") headClose = token;
+      continue;
+    }
+    if (
       token.kind === "raw" &&
       token.name === "script" &&
       token.start > headClose.end &&
-      token.attributes.get("type")?.toLowerCase() === "module",
-  );
+      token.attributes.get("type")?.toLowerCase() === "module"
+    ) {
+      scripts.push(token);
+    }
+  }
+  if (headClose === undefined) {
+    return { problem: "no `</head>` to move the artifact page's scripts into" };
+  }
   if (scripts.length === 0) return { problem: 'no `<script type="module">` after `</head>`' };
   const blocking = scripts.map((script) =>
     script.attributes.has("blocking")
@@ -49,6 +63,10 @@ function held(html: string): Held {
     ...scripts.map((script) => ({ start: script.start, end: script.end + 1, text: "" })),
   ];
   return { html: applyReplacements(html, edits) };
+}
+
+export function planFirstPaint(html: string, tokens: readonly HtmlToken[]): PlannedFirstPaint {
+  return { sourceHtml: html, result: held(html, tokens) };
 }
 
 function failure(file: string, problem: string): Failure {
@@ -65,8 +83,8 @@ function failure(file: string, problem: string): Failure {
 function holdAll(artifacts: BuiltArtifact[]) {
   const pages: { page: BuiltPage; html: string }[] = [];
   const failures: Failure[] = [];
-  for (const { page } of artifacts) {
-    const holding = held(page.html);
+  for (const { page, firstPaint } of artifacts) {
+    const holding = firstPaint.sourceHtml === page.html ? firstPaint.result : held(page.html);
     if ("problem" in holding) failures.push(failure(`dist/${page.file}`, holding.problem));
     else pages.push({ page, html: holding.html });
   }

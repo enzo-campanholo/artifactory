@@ -633,7 +633,7 @@ type GivenField = Typed["input"]["fields"][number];
 const fieldsProblems = (input?.fields ?? []).map(fieldPropsProblems);
 // A catalog page's builds sit in `catalog/`, as an artifact's sit beside its entry.
 const slug = Astro.params.slug;
-const content = await Astro.slots.render("default");
+const content = (await Astro.slots.render("default")) ?? "";
 const buildFile = `/${slug === undefined ? "design-system/catalog" : `artifacts/${slug}`}/${build}.build.ts`;
 const problems = [
   ...(existsSync(join(process.cwd(), buildFile))
@@ -653,14 +653,20 @@ const problems = [
   ...(figure !== undefined && alt === undefined ? ["give `alt` with `figure`"] : []),
   ...(figure === undefined ? [] : swatchProblems(figure, colours, "Stage")),
   ...(beside === true && figure === undefined ? ["set `beside` only with `figure`"] : []),
-  ...(scanHtml(content).some(
-    (token) => token.kind === "open" && token.name === "pre" && token.attributes.has("data-marks"),
-  )
+  ...(hasMarkedPre(content)
     ? [
         "its code block marks lines with `{…}`, but a Stage marks them itself, step by step, with `lines`: take `{…}` off the fence",
       ]
     : []),
 ];
+function hasMarkedPre(html: string): boolean {
+  for (const token of scanHtml(html)) {
+    if (token.kind === "open" && token.name === "pre" && token.attributes.has("data-marks")) {
+      return true;
+    }
+  }
+  return false;
+}
 const { marker } = await unlessRuleBroken("Stage", () => {
   if (problems.length > 0) throw brokenRule("Stage", problems.join("; "));
   if (figure !== undefined) drawingParts(figure, "Stage");

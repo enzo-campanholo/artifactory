@@ -1,6 +1,6 @@
 import { applyReplacements, scanHtml, type Replacement } from "./html-reader.ts";
 import { plainText } from "./plain-text.ts";
-import { readQuestions } from "./question-html.ts";
+import { questionOnTag } from "./question-html.ts";
 import type { NumberedQuestion } from "./question-markers.ts";
 
 export interface Heading {
@@ -50,16 +50,24 @@ export function firstSectionOffset(content: string): number | undefined {
 
 export function outline(content: string, headings: Heading[]): Section[] {
   const listed = new Set(headings.filter(({ depth }) => depth === 2).map(({ slug }) => slug));
-  const starts: { slug: string; index: number; inner: string }[] = [];
-  let openHeading: { slug: string; index: number; innerStart: number; depth: number } | undefined;
+  let current: Section = { heading: undefined, questions: [] };
+  const sections: Section[] = [current];
+  let openHeading: { slug: string; innerStart: number; depth: number } | undefined;
+  let questionNumber = 0;
+
   for (const token of scanHtml(content)) {
     if (openHeading !== undefined) {
       if (token.kind === "close" && token.name === "h2" && token.depth === openHeading.depth) {
-        starts.push({
-          slug: openHeading.slug,
-          index: openHeading.index,
-          inner: content.slice(openHeading.innerStart, token.start),
-        });
+        const html = stripLinks(content.slice(openHeading.innerStart, token.start));
+        current = {
+          heading: {
+            slug: openHeading.slug,
+            html,
+            mathText: hasMath(html) ? plainText(html) : undefined,
+          },
+          questions: [],
+        };
+        sections.push(current);
         openHeading = undefined;
       }
       continue;
@@ -67,28 +75,16 @@ export function outline(content: string, headings: Heading[]): Section[] {
     if (token.kind === "open" && token.name === "h2" && !token.selfClosing) {
       const slug = token.attributes.get("id");
       if (slug !== undefined && listed.has(slug)) {
-        openHeading = { slug, index: token.start, innerStart: token.end + 1, depth: token.depth };
+        openHeading = { slug, innerStart: token.end + 1, depth: token.depth };
+        continue;
       }
     }
+    const question = questionOnTag(token);
+    if (question !== undefined) {
+      questionNumber += 1;
+      current.questions.push({ ...question, number: questionNumber });
+    }
   }
-  const parts = [
-    { heading: undefined, html: content.slice(0, starts[0]?.index) },
-    ...starts.map(({ slug, inner, index }, position) => {
-      const html = stripLinks(inner);
-      return {
-        heading: { slug, html, mathText: hasMath(html) ? plainText(html) : undefined },
-        html: content.slice(index, starts[position + 1]?.index),
-      };
-    }),
-  ];
-  let numberedBefore = 0;
-  const sections = parts.map(({ heading, html }) => {
-    const questions = readQuestions(html).map((question) => ({
-      ...question,
-      number: question.number + numberedBefore,
-    }));
-    numberedBefore += questions.length;
-    return { heading, questions };
-  });
+
   return sections.filter(({ heading, questions }) => heading !== undefined || questions.length > 0);
 }

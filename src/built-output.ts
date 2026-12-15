@@ -2,18 +2,29 @@ import { readdir, readFile, rm } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { AstroIntegration } from "astro";
+import {
+  componentsOnPage,
+  renderBrokenRulesAsMarkers,
+  type ComponentOnPage,
+} from "@artifactory/design-system/component-rules";
+import { scanHtml, type HtmlToken } from "@artifactory/design-system/html-reader";
+import { placedQuestionsInBlock, questionsInBlock } from "@artifactory/design-system/question-html";
+import type { PlacedQuestion } from "@artifactory/design-system/question-markers";
+import type { Question } from "@artifactory/design-system/scoring";
+import { pageStatements } from "@artifactory/design-system/statements";
 import { readArtifacts, readEntry, type ArtifactSource } from "./artifacts.ts";
 import { buildFailures, keepFailuresToThisCommand, startBuild } from "./build-failures.ts";
 import { buildIdFile, stampBuildId } from "./build-id.ts";
 import { componentRuleFailures } from "./component-rule-failures.ts";
-import { firstPaintFailures, holdFirstPaintForScripts } from "./first-paint.ts";
+import {
+  firstPaintFailures,
+  holdFirstPaintForScripts,
+  planFirstPaint,
+  type PlannedFirstPaint,
+} from "./first-paint.ts";
 import { linkFailures } from "./internal-links.ts";
 import { stampLibraryQuestions } from "./library-questions.ts";
 import { cutMathFont } from "./math-font.ts";
-import { renderBrokenRulesAsMarkers } from "@artifactory/design-system/component-rules";
-import { scanHtml } from "@artifactory/design-system/html-reader";
-import { questionsInBlock } from "@artifactory/design-system/question-html";
-import type { Question } from "@artifactory/design-system/scoring";
 import { manifestFile, questionIdFailures, writeQuestionManifest } from "./question-manifest.ts";
 import { publicPathsFile, writePublicPaths } from "./public-paths.ts";
 import { writeRedirects } from "./redirects.ts";
@@ -23,6 +34,7 @@ export interface BuiltPage {
   file: string;
   html: string;
   tags: ReadonlyMap<string, string>[];
+  components: ComponentOnPage[];
 }
 
 export interface BuiltArtifact {
@@ -34,6 +46,9 @@ export interface BuiltArtifact {
   artifactId: string;
   contentHash: string;
   questions: Question[];
+  placedQuestions: PlacedQuestion[];
+  statements: ReturnType<typeof pageStatements>;
+  firstPaint: PlannedFirstPaint;
 }
 
 export interface BuiltSite {
@@ -108,42 +123,54 @@ async function readBuiltSite(root: string, outDir: string): Promise<BuiltSite> {
     .filter((item) => item.isFile())
     .map((item) => relative(outDir, join(item.parentPath, item.name)))
     .sort();
-  const pages = await Promise.all(
-    files
-      .filter((file) => file.endsWith(".html"))
-      .map(async (file) => {
-        const html = await readFile(join(outDir, file), "utf8");
-        return { file, html, tags: tagsIn(html) };
-      }),
-  );
-  const artifacts = await Promise.all(pages.map((page) => artifactsOnPage(root, page)));
-  return { pages, files: new Set(files), artifacts: artifacts.flat() };
+  const pages: BuiltPage[] = [];
+  const artifacts: BuiltArtifact[] = [];
+  for (const file of files) {
+    if (!file.endsWith(".html")) continue;
+    const html = await readFile(join(outDir, file), "utf8");
+    const tokens = [...scanHtml(html)];
+    const page: BuiltPage = {
+      file,
+      html,
+      tags: tagsFrom(tokens),
+      components: componentsOnPage(tokens),
+    };
+    pages.push(page);
+    const artifact = await artifactOnPage(root, page, tokens);
+    if (artifact !== undefined) artifacts.push(artifact);
+  }
+  return { pages, files: new Set(files), artifacts };
 }
 
-async function artifactsOnPage(root: string, page: BuiltPage): Promise<BuiltArtifact[]> {
+async function artifactOnPage(
+  root: string,
+  page: BuiltPage,
+  tokens: readonly HtmlToken[],
+): Promise<BuiltArtifact | undefined> {
   const documentElement = page.tags.find((tag) => tag.has("data-artifact-id"));
   const artifactId = documentElement?.get("data-artifact-id");
   const contentHash = documentElement?.get("data-content-hash");
-  if (artifactId === undefined || contentHash === undefined) return [];
+  if (artifactId === undefined || contentHash === undefined) return undefined;
   const slug = dirname(page.file);
   const { file: entry, source, formerSlugs } = await readEntry(root, slug);
-  return [
-    {
-      slug,
-      entry,
-      source,
-      formerSlugs,
-      page,
-      artifactId,
-      contentHash,
-      questions: questionsInBlock(page.html),
-    },
-  ];
+  return {
+    slug,
+    entry,
+    source,
+    formerSlugs,
+    page,
+    artifactId,
+    contentHash,
+    questions: questionsInBlock(tokens),
+    placedQuestions: placedQuestionsInBlock(tokens),
+    statements: pageStatements(tokens),
+    firstPaint: planFirstPaint(page.html, tokens),
+  };
 }
 
-function tagsIn(html: string): ReadonlyMap<string, string>[] {
+function tagsFrom(tokens: readonly HtmlToken[]): ReadonlyMap<string, string>[] {
   const tags: ReadonlyMap<string, string>[] = [];
-  for (const token of scanHtml(html)) {
+  for (const token of tokens) {
     if (token.kind === "open" || token.kind === "raw") tags.push(token.attributes);
   }
   return tags;

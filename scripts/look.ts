@@ -194,8 +194,13 @@ await new Promise<void>((done, reject) => {
 await rm(join(root, folder), { recursive: true, force: true });
 const dist = resolve("dist");
 const html = await readFile(join(dist, slug, "index.html"), "utf8");
-const htmlTag = scanHtml(html).find((token) => token.kind === "open" && token.name === "html");
-const language = htmlTag?.kind === "open" ? htmlTag.attributes.get("lang") : undefined;
+let language: string | undefined;
+for (const token of scanHtml(html)) {
+  if (token.kind === "open" && token.name === "html") {
+    language = token.attributes.get("lang");
+    break;
+  }
+}
 if (language !== "en" && language !== "pt-BR") {
   fail("built artifact must have document language en or pt-BR");
 }

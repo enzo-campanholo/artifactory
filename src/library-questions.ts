@@ -1,4 +1,3 @@
-import { placedQuestionsInBlock } from "@artifactory/design-system/question-html";
 import { libraryQuestionsBlock } from "@artifactory/design-system/question-markers";
 import type { BuiltSite } from "./built-output.ts";
 import { stampPages } from "./stamp-pages.ts";
@@ -10,9 +9,9 @@ export async function stampLibraryQuestions(
   const questionsByArtifact = new Map(
     artifacts
       .filter(({ questions }) => questions.length > 0)
-      .map(({ artifactId, page }) => [
+      .map(({ artifactId, placedQuestions }) => [
         artifactId,
-        { artifactId, questions: placedQuestionsInBlock(page.html) },
+        { artifactId, questions: placedQuestions },
       ]),
   );
   await stampPages(outDir, pages, libraryQuestionsBlock([]), ({ tags }) =>

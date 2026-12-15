@@ -66,6 +66,7 @@ export async function cutMathFont(outDir: string, pages: BuiltPage[]): Promise<v
 // MathML Core applies `text-transform: math-auto` to single-character `<mi>` elements
 // without `mathvariant="normal"`, turning e.g. `x` into `𝑥` (U+1D465) before font matching.
 function scanMathOnPage(html: string, characters: Set<number>): boolean {
+  if (!/<math\b|\\u003cmath\b/i.test(html)) return false;
   let hasMath = false;
   let mathDepth = 0;
   let mi: { depth: number; text: string } | undefined;

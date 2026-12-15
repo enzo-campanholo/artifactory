@@ -1,9 +1,4 @@
-import {
-  claims,
-  isClaim,
-  pageStatements,
-  type StatementOnPage,
-} from "@artifactory/design-system/statements";
+import { claims, isClaim, type StatementOnPage } from "@artifactory/design-system/statements";
 import type { BuiltArtifact } from "./built-output.ts";
 import type { Failure } from "./check-failure.ts";
 import { checkedIds } from "./id-failures.ts";
@@ -25,14 +20,17 @@ function solutionProblem({ id, kind, solution }: StatementOnPage): string | unde
 
 const claimKinds = new Intl.ListFormat("en-GB", { type: "disjunction" }).format(claims);
 
-export function statementFailures({ entry, source, page }: BuiltArtifact): Failure[] {
+export function statementFailures({
+  entry,
+  source,
+  statements: scanned,
+}: BuiltArtifact): Failure[] {
   const failure = (
     position: { line: number; column: number },
     ruleId: string,
     message: string,
   ): Failure => ({ file: entry, ...position, ruleId, message, skillSection: "Components" });
 
-  const scanned = pageStatements(page.html);
   const statements = checkedIds(source, "statement", scanned.statements).flatMap(
     ({ item, position, problem }) => {
       if (problem !== undefined) return [failure(position, "statement-id", problem)];

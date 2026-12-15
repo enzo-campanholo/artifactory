@@ -24,6 +24,8 @@ export type HtmlToken =
       end: number;
     };
 
+export type HtmlSource = string | Iterable<HtmlToken>;
+
 export interface Replacement {
   start: number;
   end: number;
@@ -63,8 +65,14 @@ function toAttributeMap(attribs: Record<string, string>): ReadonlyMap<string, st
   return map ?? emptyAttributes;
 }
 
-export function scanHtml(html: string): HtmlToken[] {
-  const tokens: HtmlToken[] = [];
+export function tokensOf(source: HtmlSource): Iterable<HtmlToken> {
+  return typeof source === "string" ? scanHtml(source) : source;
+}
+
+// Streams chunks into htmlparser2 so callers that break early (e.g. reading <html> or the first
+// <h2>) parse only the prefix they need, and full-document passes never retain all tokens at once.
+export function* scanHtml(html: string): Generator<HtmlToken> {
+  const queue: HtmlToken[] = [];
   let depth = 0;
   let pendingText: { start: number; end: number; decoded: string; depth: number } | undefined;
   let openRaw:
@@ -80,7 +88,7 @@ export function scanHtml(html: string): HtmlToken[] {
 
   function flushText(): void {
     if (pendingText === undefined) return;
-    tokens.push({
+    queue.push({
       kind: "text",
       raw: html.slice(pendingText.start, pendingText.end + 1),
       decoded: pendingText.decoded,
@@ -103,7 +111,7 @@ export function scanHtml(html: string): HtmlToken[] {
         const trailingSlash = html[end - 1] === "/";
         if (name === "script" || name === "style") {
           if (trailingSlash) {
-            tokens.push({
+            queue.push({
               kind: "raw",
               name,
               attributes,
@@ -120,7 +128,7 @@ export function scanHtml(html: string): HtmlToken[] {
           return;
         }
         const selfClosing = voidElements.has(name) || trailingSlash;
-        tokens.push({
+        queue.push({
           kind: "open",
           name,
           attributes,
@@ -151,7 +159,7 @@ export function scanHtml(html: string): HtmlToken[] {
           if (name === openRaw.name) {
             const closeStart = isImplied ? html.length : parser.startIndex;
             const end = isImplied ? html.length - 1 : parser.endIndex;
-            tokens.push({
+            queue.push({
               kind: "raw",
               name: openRaw.name,
               attributes: openRaw.attributes,
@@ -172,7 +180,7 @@ export function scanHtml(html: string): HtmlToken[] {
         flushText();
         depth = Math.max(0, depth - 1);
         if (!isImplied) {
-          tokens.push({
+          queue.push({
             kind: "close",
             name: rawName.toLowerCase(),
             depth,
@@ -191,9 +199,21 @@ export function scanHtml(html: string): HtmlToken[] {
     { recognizeSelfClosing: true },
   );
 
-  parser.end(html);
+  let offset = 0;
+  let chunkSize = 512;
+  while (offset < html.length) {
+    const next = Math.min(html.length, offset + chunkSize);
+    parser.write(html.slice(offset, next));
+    offset = next;
+    chunkSize = 8192;
+    if (queue.length > 0) {
+      yield* queue;
+      queue.length = 0;
+    }
+  }
+  parser.end();
   flushText();
-  return tokens;
+  if (queue.length > 0) yield* queue;
 }
 
 export function decodeHtmlEntities(text: string): string {

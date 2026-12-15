@@ -1,5 +1,5 @@
 import { escapedAttribute } from "./html-attributes.ts";
-import { scanHtml } from "./html-reader.ts";
+import { tokensOf, type HtmlSource } from "./html-reader.ts";
 
 // A component checks its own rules as it renders. In a build, a broken one renders a marker in its
 // place, so the check reports every broken rule in one run, each at its component's tag. Elsewhere,
@@ -67,9 +67,9 @@ export interface ComponentOnPage {
 }
 
 // Each instance of a component that checks its rules, broken or not, in the page's order.
-export function componentsOnPage(html: string): ComponentOnPage[] {
+export function componentsOnPage(source: HtmlSource): ComponentOnPage[] {
   const found: ComponentOnPage[] = [];
-  for (const token of scanHtml(html)) {
+  for (const token of tokensOf(source)) {
     if (token.kind !== "open") continue;
     if (token.name === "template") {
       const marked = token.attributes.get("data-component-rule");
