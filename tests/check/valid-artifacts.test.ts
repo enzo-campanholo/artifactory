@@ -3141,21 +3141,18 @@ describe("a repo of valid artifacts, one renamed twice and back, and two just sc
     expect(page).toContain("<p>O ciclo começa com o acetil-CoA.</p>");
   });
 
-  it("holds an artifact page's first paint until its scripts have run, and the Library's only until its list is parsed", async () => {
+  it("holds an artifact page's and the Library's first paint only until their inline kept-state scripts parse", async () => {
     function parsed(html: string): Document {
       return new new Window().DOMParser().parseFromString(html, "text/html") as unknown as Document;
     }
-    const isModule = (element: Element) =>
-      element.localName === "script" && element.getAttribute("type") === "module";
 
-    const artifactPage = parsed(await builtPage("termodinamica"));
-    const head = [...artifactPage.head.children];
-    const firstModule = head.findIndex(isModule);
-    expect(firstModule).not.toBe(-1);
-    const held = head.slice(firstModule);
-    expect(held.every(isModule)).toBe(true);
-    expect(held.map((script) => script.getAttribute("blocking"))).toEqual(held.map(() => "render"));
-    expect(artifactPage.body.querySelectorAll('script[type="module"]')).toHaveLength(0);
+    const artifactHtml = await builtPage("termodinamica");
+    const artifactPage = parsed(artifactHtml);
+    expect(artifactPage.head.querySelectorAll('script[type="module"]')).not.toHaveLength(0);
+    expect(artifactPage.querySelectorAll("script[blocking]")).toHaveLength(0);
+    const artifactHold = artifactPage.head.querySelector('link[rel="expect"][blocking="render"]');
+    expect(artifactHold?.getAttribute("href")).toBe("#artifact-end");
+    expect(artifactHtml).toContain('<span id="artifact-end" hidden></span>');
 
     const library = parsed(await readFile(join(repo.root, "dist/index.html"), "utf8"));
     expect(library.body.querySelectorAll('script[type="module"]')).not.toHaveLength(0);

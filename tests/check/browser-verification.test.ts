@@ -76,9 +76,7 @@ describe("built-browser command boundary", () => {
     );
     const result = await run(["browser-fixture", "--dist", "built"]);
     expect(result.exitCode).toBe(2);
-    expect(result.output.trim()).toBe(
-      "verify-browser: built artifact has no render-blocking page module",
-    );
+    expect(result.output.trim()).toBe("verify-browser: built artifact has no page module");
   });
 });
 

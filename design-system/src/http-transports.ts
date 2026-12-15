@@ -1,19 +1,8 @@
-import type { ArtifactState, LibrarySummaries, SavedAnswer } from "./saved-state.ts";
-import type { LibraryTransport, LoadOutcome, Transport } from "./transport.ts";
+import { loadOverHttp, requestHeaders } from "./http-library-transport.ts";
+import type { ArtifactState, SavedAnswer } from "./saved-state.ts";
+import type { Transport } from "./transport.ts";
 
-// Sent so that Cloudflare Access answers an expired session with 401 instead of a login redirect.
-const headers = { "X-Requested-With": "XMLHttpRequest" };
-
-async function loadOverHttp<State>(path: string): Promise<LoadOutcome<State>> {
-  try {
-    const response = await fetch(path, { headers });
-    if (response.status === 401) return { outcome: "signed out" };
-    if (!response.ok) return { outcome: "failed" };
-    return { outcome: "loaded", state: (await response.json()) as State };
-  } catch {
-    return { outcome: "failed" };
-  }
-}
+export { httpLibraryTransport } from "./http-library-transport.ts";
 
 export function httpTransport(): Transport {
   const statePath = (artifactId: string) => `/api/state/${encodeURIComponent(artifactId)}`;
@@ -27,7 +16,7 @@ export function httpTransport(): Transport {
           `${statePath(artifactId)}/attempts/${encodeURIComponent(attemptId)}/answers/${encodeURIComponent(questionId)}`,
           {
             method: "PUT",
-            headers: { ...headers, "Content-Type": "application/json" },
+            headers: { ...requestHeaders, "Content-Type": "application/json" },
             body: JSON.stringify({ response, mark }),
           },
         );
@@ -45,14 +34,6 @@ export function httpTransport(): Transport {
       } catch {
         return { outcome: "failed" };
       }
-    },
-  };
-}
-
-export function httpLibraryTransport(): LibraryTransport {
-  return {
-    load() {
-      return loadOverHttp<LibrarySummaries>("/api/library");
     },
   };
 }

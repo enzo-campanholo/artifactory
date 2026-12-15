@@ -78,7 +78,7 @@ export function builtOutput(): AstroIntegration {
         await whenClean(async () => {
           const site = await readBuiltSite(root, outDir);
           const { pages, artifacts } = site;
-          const failures = await holdFirstPaintForScripts(outDir, artifacts);
+          const failures = await holdFirstPaintForScripts(outDir, pages, artifacts);
           for (const failure of failures) report(failure);
           if (failures.length > 0) return;
           await writeQuestionManifest(root, artifacts);

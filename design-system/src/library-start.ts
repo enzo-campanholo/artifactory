@@ -1,4 +1,4 @@
-import { httpLibraryTransport } from "./http-transports.ts";
+import { httpLibraryTransport } from "./http-library-transport.ts";
 import { keptLibraryTransport } from "./kept-library.ts";
 import {
   memoryLibraryTransport,
