@@ -17,7 +17,8 @@ import { libraryQuestionsBlock } from "./question-markers.ts";
 /**
  * The page that lists artifacts: the Library and the drafts page. Each row links to an artifact and
  * shows its title, subject and published date, then "Public" if anyone with the link can open it.
- * When the list holds more than one subject, the owner can show one subject at a time. Each row
+ * When the list holds more than one subject and seven rows or more, more than a phone's first
+ * screen shows, the owner can show one subject at a time. Each row
  * also shows the status of the artifact's latest attempt: the statuses this device last loaded
  * paint with the list, and the load corrects them. The page ends with what each latest attempt has
  * to revisit, grouped by artifact in the list's order and narrowed with the list by the subject
@@ -65,6 +66,8 @@ const subjects = [...new Set(artifacts.map((artifact) => artifact.subject))]
     };
   });
 const subjectLang = new Map(subjects.map(({ name, lang }) => [name, lang]));
+// A 393 × 852 phone shows about six rows under the heading, so a shorter list is seen whole.
+const filtered = subjects.length > 1 && artifacts.length >= 7;
 const rowsShown = (count: number) => (count === 1 ? "1 artifact" : `${String(count)} artifacts`);
 // `published` is midnight UTC, so formatting it in any other time zone can show the day before.
 const publishedOn = (date: Date) => shortDate(date, "en", { timeZone: "UTC" });
@@ -107,7 +110,7 @@ const publishedOn = (date: Date) => shortDate(date, "en", { timeZone: "UTC" });
         <p class="library-empty">{empty}</p>
       ) : (
         <>
-          {subjects.length > 1 && (
+          {filtered && (
             <>
               <p class="library-filter">
                 <label for="library-subject">Subject</label>
@@ -366,10 +369,10 @@ const publishedOn = (date: Date) => shortDate(date, "en", { timeZone: "UTC" });
     .library-empty {
       font-family: var(--font-frame);
       font-stretch: var(--font-stretch-frame);
+      font-weight: var(--font-weight-frame);
     }
 
     @media (width < 40rem) {
-      font-weight: var(--font-weight-frame);
       .library-row {
         grid-template-columns: 1fr;
       }

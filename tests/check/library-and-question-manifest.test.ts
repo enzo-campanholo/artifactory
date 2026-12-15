@@ -399,7 +399,7 @@ describe("a repo with published artifacts and drafts, some with questions", () =
       ]);
     });
 
-    it("offers All and only the subjects in use on each page as subject filters", async () => {
+    it("offers All and only the subjects in use as subject filters on a list of seven rows or more, and no filter on a shorter one", async () => {
       expect(subjectChoices(await builtPage(""))).toEqual([
         "All",
         "Bioquímica",
@@ -407,7 +407,9 @@ describe("a repo with published artifacts and drafts, some with questions", () =
         "Linear Algebra",
         "Química",
       ]);
-      expect(subjectChoices(await builtPage("drafts"))).toEqual(["All", "Cálculo", "Genética"]);
+      const drafts = await builtPage("drafts");
+      expect(subjectChoices(drafts), "two drafts in two subjects").toEqual([]);
+      expect(drafts.querySelector("output")).toBeNull();
     });
 
     it("carries the number and section of each listed artifact's questions into the Library and the drafts page, in the list's order", async () => {
