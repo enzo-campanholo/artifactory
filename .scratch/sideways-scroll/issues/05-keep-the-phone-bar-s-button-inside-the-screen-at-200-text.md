@@ -1,6 +1,6 @@
 # 05: Keep the phone bar's button inside the screen at 200% text
 
-Status: needs-triage
+Status: claimed
 Blocked by: None (can start immediately)
 
 Design-system work: run it in a local session with impeccable, after `PRODUCT.md` and `DESIGN.md`.
@@ -16,3 +16,7 @@ Design-system work: run it in a local session with impeccable, after `PRODUCT.md
 - [ ] DESIGN.md › Layout › Phone says what the bar does when its parts don't fit.
 
 ## Comments
+
+### 2026-12-15: approved
+
+**Approved** (the orchestrator's design call, delegated by the owner, in its brief to this session, thread `11d25e9d-4a87-4999-ba7d-33fecc521dca`, 2026-12-15, item 05): at 200% text, Next question stays inside the screen and the position stays readable, the layout chosen with impeccable inside DESIGN.md's phone bar rules (the position may wrap, or the bar take two lines). The bar is fixed, so the button's right edge is measured against the viewport, not the page's scroll width. Nothing may change at 100% text. Scope: `.artifact-bar` and `.artifact-bar-contents` in `ArtifactFrame.astro`, and DESIGN.md › Layout › Phone.

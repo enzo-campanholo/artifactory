@@ -1,6 +1,6 @@
 # 03: Keep the end of the page inside the column at 200% text
 
-Status: needs-triage
+Status: claimed
 Blocked by: None (can start immediately)
 
 Design-system work: run it in a local session with impeccable, after `PRODUCT.md` and `DESIGN.md`.
@@ -18,3 +18,7 @@ Design-system work: run it in a local session with impeccable, after `PRODUCT.md
 - [ ] DESIGN.md › The end of the page says where the section drops.
 
 ## Comments
+
+### 2026-12-15: approved
+
+**Approved** (the orchestrator's design call, delegated by the owner, in its brief to this session, thread `11d25e9d-4a87-4999-ba7d-33fecc521dca`, 2026-12-15, item "03, the To revisit rows"): where a row is too narrow for the fixed 8.75rem number column beside the section, the section stacks under the question link, so neither shrinks to nothing, through a container query on the row as `page.css` does for the step row (`container: step-row / inline-size`, `@container step-row (width < 15rem)`). Nothing may change at 100% text from 320 px up. Scope: `.revisit-list > li` in `page.css`, which draws the artifact page's, the Library's and the drafts page's To revisit, and DESIGN.md › The end of the page.

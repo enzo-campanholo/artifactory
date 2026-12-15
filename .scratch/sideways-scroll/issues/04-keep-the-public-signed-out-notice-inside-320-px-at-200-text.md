@@ -1,6 +1,6 @@
 # 04: Keep the public signed-out notice inside 320 px at 200% text
 
-Status: needs-triage
+Status: claimed
 Blocked by: None (can start immediately)
 
 Design-system work: run it in a local session with impeccable, after `PRODUCT.md` and `DESIGN.md`.
@@ -15,3 +15,7 @@ Design-system work: run it in a local session with impeccable, after `PRODUCT.md
 - [ ] At 100% text, the notice band's screenshots are pixel-identical at 320, 393, 768, 1280 and 1920 px.
 
 ## Comments
+
+### 2026-12-15: approved
+
+**Approved** (the orchestrator's design call, delegated by the owner, in its brief to this session, thread `11d25e9d-4a87-4999-ba7d-33fecc521dca`, 2026-12-15, item 04): the notice wraps at the " · " when it can't hold the line, so the action drops to its own line instead of pushing the page wider. Nothing may change where it fits today. Scope: `.state-notice-joined` in `state-notices.css`, which every notice band shares (the artifact page's and the Library's), and DESIGN.md › State notices.
