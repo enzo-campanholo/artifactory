@@ -2,11 +2,12 @@
 @import "@fontsource-variable/stix-two-text/wght-italic.css";
 @import "./math.css";
 
-/* Recursive's latin file pins MONO=1 and wght=400..700 with fontTools 4.63, since the design
-   system sets code in mono mode only, between the body and frame-strong weights:
-   `fonttools varLib.instancer recursive-latin-mono-normal.woff2 MONO=1 wght=400:700`. Every
-   glyph keeps its advance, which mono mode fixes. It keeps Fontsource's weight descriptor, as
-   Archivo's latin file does in `tokens.css`. */
+/* Recursive's latin file pins MONO=1, since the design system sets code in mono mode only, and
+   keeps the whole weight axis, as code takes whatever weight its context has (the subject's 800, a
+   `<strong>`'s bolder): `fonttools varLib.instancer recursive-latin-mono-normal.woff2 MONO=1`
+   with fontTools 4.63. Every glyph keeps its advance at every weight. Every face keeps Fontsource's
+   weight descriptor, which the file's axis now matches: Chrome joins unicode-range faces into one
+   family only when their descriptors match, as Archivo's in `tokens.css`. */
 @font-face {
   font-family: "Recursive Variable";
   font-style: normal;
