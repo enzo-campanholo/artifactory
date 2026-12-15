@@ -134,3 +134,13 @@ Addressed every finding from the adversarial review of `7cf8b4a` without looseni
 - `1c68dd6` fix(check): traverse generated .astro type references in import graph
 - `cf2969d` fix(check): keep non-code assets out of type-check hashes and restore 2 Vitest workers
 - `175715a` perf(eslint): scope worker tsconfigs to worker project so fixtures reuse platform lint cache
+
+### 2026-12-14: second review and merge
+
+An independent re-verification of `c44147b` confirmed both earlier false passes fixed (the worker `TS2584` and the nested `strictNullChecks: false` tsconfig each fail the check again), the four `check-caches.test.ts` regressions failing on `7cf8b4a`, and no new false passes in the graph-derived keys. It measured cold full 322.6s (Vitest 273.9s) and one test edit 14.2s.
+
+It found one blocker, proved at both commits: running the command in the background in `scripts/heavy` (for the per-command `TMPDIR`) cut it off from stdin, sent `SIGTERM` to a subshell instead of the command, and left the orphaned command holding the shared queue after the wrapper exited. Fixed in `279b750` (`13719cb` after the rebase): `scripts/heavy` `exec`s again, and `scripts/heavy-command.ts` gives each command a temp folder of its own and removes it on exit, with a seam 1 test in `tests/check/heavy-commands.test.ts` that fails without the fix. The verifier's probes now match `7cf8b4a`: stdin arrives, and a command that exits 7 three seconds after `SIGTERM` makes the wrapper exit 7 after 3,024 ms.
+
+Left as a minor: the import graph doesn't follow JSDoc `import("…")` types in `.js` files; nothing in the repo uses them.
+
+Validation: full `scripts/heavy pnpm check` passed at `279b750`, then again with the check caches cleared on the rebased `13719cb`, 0 failures, `applicability: current`. Merged into local main; not pushed.
