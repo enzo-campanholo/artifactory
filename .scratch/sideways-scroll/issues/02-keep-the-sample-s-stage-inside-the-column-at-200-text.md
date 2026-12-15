@@ -28,7 +28,7 @@ The row is now an inline-size container (`step-row`), so its content never widen
 
 A first version (`3d65281`) let each arrow wrap on its own. Its after shots showed the arrows split where the caption's longest word left room for one ("<" beside the caption, ">" alone under it at the left), on a Stepper too. `2f604f6` replaced it.
 
-**Shared part:** `page.css`'s step row draws the Stage's and every Stepper's controls. Checked on the sample's Stages and Steppers, `/catalog/`'s Steppers (code, one-block, figure and D2), `/catalog/stage/` and `/catalog/mepa/`: identical at 100% text at all five widths, and at 200% text a Stepper at 320 px now sets its caption on one line with both arrows under it (`evidence/catalog-stepper-320-200-{before,after}-*.png`), where before the caption was squeezed beside them.
+**Shared part:** `page.css`'s step row draws the Stage's and every Stepper's controls. Checked on the sample's Stages and Steppers, `/catalog/`'s five Steppers (D2, figure, two one-block code and one block per step), `/catalog/stage/` and `/catalog/mepa/`: identical at 100% text at all five widths, and at 200% text a Stepper at 320 px now sets its caption on one line with both arrows under it (`evidence/catalog-stepper-320-200-{before,after}-*.png`), where before the caption was squeezed beside them.
 
 **Commits:** `3d65281`, `2f604f6`.
 
