@@ -1,9 +1,7 @@
 import {
   claims,
   isClaim,
-  proofsOnPage,
-  statementsOnPage,
-  unresolvedCitationsOnPage,
+  pageStatements,
   type StatementOnPage,
 } from "@artifactory/design-system/statements";
 import type { BuiltArtifact } from "./built-output.ts";
@@ -34,7 +32,8 @@ export function statementFailures({ entry, source, page }: BuiltArtifact): Failu
     message: string,
   ): Failure => ({ file: entry, ...position, ruleId, message, skillSection: "Components" });
 
-  const statements = checkedIds(source, "statement", statementsOnPage(page.html)).flatMap(
+  const scanned = pageStatements(page.html);
+  const statements = checkedIds(source, "statement", scanned.statements).flatMap(
     ({ item, position, problem }) => {
       if (problem !== undefined) return [failure(position, "statement-id", problem)];
       const unnumbered = item.numbered
@@ -49,7 +48,7 @@ export function statementFailures({ entry, source, page }: BuiltArtifact): Failu
   );
 
   const cited = new Map<string, number>();
-  const citations = unresolvedCitationsOnPage(page.html).map((to) => {
+  const citations = scanned.unresolvedCitations.map((to) => {
     const occurrence = cited.get(to) ?? 0;
     cited.set(to, occurrence + 1);
     return failure(
@@ -60,7 +59,7 @@ export function statementFailures({ entry, source, page }: BuiltArtifact): Failu
   });
 
   const proved = new Map<string, number>();
-  const proofs = proofsOnPage(page.html).flatMap(({ of, proves }) => {
+  const proofs = scanned.proofs.flatMap(({ of, proves }) => {
     const occurrence = proved.get(of) ?? 0;
     proved.set(of, occurrence + 1);
     if (proves !== undefined && isClaim(proves)) return [];

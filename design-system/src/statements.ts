@@ -1,5 +1,5 @@
-import { escapedAttribute, unescapedAttribute } from "./html-attributes.ts";
-import { attributeValue, tags, withInserted, type Insertion } from "./html-tags.ts";
+import { escapedAttribute } from "./html-attributes.ts";
+import { applyReplacements, scanHtml, type Replacement } from "./html-reader.ts";
 
 // `ptOf` is "of" in Portuguese, agreeing with the label's gender: "Demonstração do Teorema 2.1" but
 // "Demonstração da Proposição 3.2".
@@ -95,10 +95,13 @@ export function statementParts({
 }
 
 export function withRunInLabel(content: string, label: string): string {
-  const firstParagraph = /^<p\b[^>]*>/.exec(content);
-  return firstParagraph === null
-    ? `<p>${label}</p>${content}`
-    : `${firstParagraph[0]}${label} ${content.slice(firstParagraph[0].length)}`;
+  const first = scanHtml(content)[0];
+  if (first?.kind === "open" && first.name === "p" && first.start === 0) {
+    return applyReplacements(content, [
+      { start: first.end + 1, end: first.end + 1, text: `${label} ` },
+    ]);
+  }
+  return `<p>${label}</p>${content}`;
 }
 
 // Ref writes a citation with the statement's ID as its text, and the frame replaces the text with
@@ -124,11 +127,6 @@ function unresolvedCitationMarkup(to: string): string {
   return `<span class="citation" data-citation="${escapedAttribute(to)}">${escapedText(to)}</span>`;
 }
 
-const citation = /<a class="citation" href="[^"]*" data-citation="([^"]*)">[^<]*<\/a>/g;
-const unresolvedCitation = /<span class="citation" data-citation="([^"]*)">/g;
-const numberSlot =
-  /(<span class="artifact-visually-hidden" id="[^"]*" data-statement-number="([^"]*)">)([^<]*)(<\/span>)/g;
-
 interface NumberedStatement {
   id: string;
   kind: StatementKind;
@@ -139,54 +137,100 @@ interface NumberedStatement {
 interface ScannedProof {
   of: string;
   followsStatement: boolean;
-  // Offsets in the scanned content: the block's opening tag's ">", and the end of its opening
-  // slot's opening tag.
+  // Offsets in the scanned content: the block's opening tag's insertion offset, and the start of
+  // its opening slot's inner content.
   tagEnd: number;
   opening: number | undefined;
+}
+
+interface NumberSlot {
+  id: string;
+  innerStart: number;
+  innerEnd: number;
+}
+
+interface CitationLink {
+  to: string;
+  openStart: number;
+  openEnd: number;
+  closeStart: number;
+  closeEnd: number;
+}
+
+function hasClass(attributes: ReadonlyMap<string, string>, name: string): boolean {
+  const value = attributes.get("class");
+  return value !== undefined && value.trim().split(/\s+/).includes(name);
 }
 
 // A statement's number is the one the frame wrote on its first child, and a statement elsewhere has
 // none. A proof follows its statement when the main column's element before it is the statement it
 // proves.
-function statementsAndProofs(content: string): {
+function scanStatements(content: string): {
   inOrder: NumberedStatement[];
   statements: Map<string, NumberedStatement>;
   proofs: ScannedProof[];
+  numberSlots: NumberSlot[];
+  citations: CitationLink[];
+  unresolvedCitations: string[];
 } {
   const inOrder: NumberedStatement[] = [];
   const statements = new Map<string, NumberedStatement>();
   const proofs: ScannedProof[] = [];
+  const numberSlots: NumberSlot[] = [];
+  const citations: CitationLink[] = [];
+  const unresolvedCitations: string[] = [];
   const openProofs: { proof: ScannedProof; depth: number }[] = [];
+  let openNumberSlot: { id: string; innerStart: number; depth: number } | undefined;
+  let openCitation: { to: string; openStart: number; openEnd: number; depth: number } | undefined;
   let previousStatement: string | undefined;
   let unnumbered: { statement: NumberedStatement; depth: number } | undefined;
-  for (const tag of tags(content)) {
-    if (tag.closing) {
-      if (openProofs.at(-1)?.depth === tag.depth) openProofs.pop();
+
+  for (const token of scanHtml(content)) {
+    if (token.kind === "close") {
+      if (openProofs.at(-1)?.depth === token.depth) openProofs.pop();
+      if (openNumberSlot !== undefined && token.depth === openNumberSlot.depth) {
+        numberSlots.push({
+          id: openNumberSlot.id,
+          innerStart: openNumberSlot.innerStart,
+          innerEnd: token.start,
+        });
+        openNumberSlot = undefined;
+      }
+      if (openCitation !== undefined && token.depth === openCitation.depth) {
+        citations.push({
+          to: openCitation.to,
+          openStart: openCitation.openStart,
+          openEnd: openCitation.openEnd,
+          closeStart: token.start,
+          closeEnd: token.end,
+        });
+        openCitation = undefined;
+      }
       continue;
     }
-    const { attributes, depth, end } = tag;
+    if (token.kind !== "open") continue;
+
+    const { name, attributes, selfClosing, depth, start, end, insertAt } = token;
     if (unnumbered !== undefined && depth === unnumbered.depth + 1) {
-      unnumbered.statement.number = attributeValue(attributes, "data-number");
+      unnumbered.statement.number = attributes.get("data-number");
     }
     unnumbered = undefined;
-    const statementId = attributeValue(attributes, "data-statement-id");
-    const kind = attributeValue(attributes, "data-statement-kind") as StatementKind | undefined;
-    const proofOf = attributeValue(attributes, "data-proof-of");
+
+    const statementId = attributes.get("data-statement-id");
+    const kind = attributes.get("data-statement-kind") as StatementKind | undefined;
+    const proofOf = attributes.get("data-proof-of");
     if (proofOf !== undefined) {
       const proof: ScannedProof = {
         of: proofOf,
         followsStatement: depth === 0 && previousStatement === proofOf,
-        tagEnd: end,
+        tagEnd: insertAt,
         opening: undefined,
       };
       proofs.push(proof);
-      openProofs.push({ proof, depth });
+      if (!selfClosing) openProofs.push({ proof, depth });
     }
     const innermostProof = openProofs.at(-1)?.proof;
-    if (
-      innermostProof !== undefined &&
-      attributeValue(attributes, "data-proof-target") !== undefined
-    ) {
+    if (innermostProof !== undefined && attributes.has("data-proof-target")) {
       innermostProof.opening ??= end + 1;
     }
     if (depth === 0) previousStatement = statementId;
@@ -195,14 +239,30 @@ function statementsAndProofs(content: string): {
         id: statementId,
         kind,
         number: undefined,
-        solution: attributeValue(attributes, "data-statement-solution") as Solution | undefined,
+        solution: attributes.get("data-statement-solution") as Solution | undefined,
       };
       inOrder.push(statement);
       if (!statements.has(statementId)) statements.set(statementId, statement);
       unnumbered = { statement, depth };
     }
+
+    if (name === "span" && !selfClosing) {
+      const numberFor = attributes.get("data-statement-number");
+      if (numberFor !== undefined) {
+        openNumberSlot = { id: numberFor, innerStart: end + 1, depth };
+      }
+      const unresolved = attributes.get("data-citation");
+      if (unresolved !== undefined && hasClass(attributes, "citation")) {
+        unresolvedCitations.push(unresolved);
+      }
+    } else if (name === "a" && !selfClosing) {
+      const cited = attributes.get("data-citation");
+      if (cited !== undefined && hasClass(attributes, "citation")) {
+        openCitation = { to: cited, openStart: start, openEnd: end, depth };
+      }
+    }
   }
-  return { inOrder, statements, proofs };
+  return { inOrder, statements, proofs, numberSlots, citations, unresolvedCitations };
 }
 
 // A proof right after its statement is marked so it stands closer to it. Any other proof of a claim
@@ -210,15 +270,16 @@ function statementsAndProofs(content: string): {
 function proofReferences(
   proofs: ScannedProof[],
   statements: Map<string, NumberedStatement>,
-): Insertion[] {
+): Replacement[] {
   return proofs.flatMap(({ of, followsStatement, tagEnd, opening }) => {
-    if (followsStatement) return [{ at: tagEnd, text: " data-follows-statement" }];
+    if (followsStatement) return [{ start: tagEnd, end: tagEnd, text: " data-follows-statement" }];
     const proven = statements.get(of);
     if (opening === undefined || proven === undefined || !isClaim(proven.kind)) return [];
     const number = proven.number === undefined ? "" : `\u00a0${proven.number}`;
     return [
       {
-        at: opening,
+        start: opening,
+        end: opening,
         text:
           ` ${bilingual({ en: "of", pt: labels[proven.kind].ptOf })} ` +
           `<a href="#${escapedAttribute(statementAnchor(of))}">${bilingual(labels[proven.kind], number)}</a>`,
@@ -228,19 +289,28 @@ function proofReferences(
 }
 
 export function withStatementReferences(content: string): string {
-  const { statements, proofs } = statementsAndProofs(content);
-  const numberOf = (written: string) => statements.get(unescapedAttribute(written));
-  return withInserted(content, proofReferences(proofs, statements))
-    .replace(numberSlot, (slot, open: string, written: string, _empty: string, close: string) => {
-      const number = numberOf(written)?.number;
-      return number === undefined ? slot : `${open} ${number}${close}`;
-    })
-    .replace(citation, (link, written: string) => {
-      const cited = numberOf(written);
-      if (cited === undefined) return unresolvedCitationMarkup(unescapedAttribute(written));
+  const { statements, proofs, numberSlots, citations } = scanStatements(content);
+  const edits: Replacement[] = [...proofReferences(proofs, statements)];
+  for (const { id, innerStart, innerEnd } of numberSlots) {
+    const number = statements.get(id)?.number;
+    if (number !== undefined) {
+      edits.push({ start: innerStart, end: innerEnd, text: ` ${number}` });
+    }
+  }
+  for (const { to, openStart, openEnd, closeStart, closeEnd } of citations) {
+    const cited = statements.get(to);
+    if (cited === undefined) {
+      edits.push({ start: openStart, end: closeEnd + 1, text: unresolvedCitationMarkup(to) });
+    } else {
       const number = cited.number === undefined ? "" : `\u00a0${cited.number}`;
-      return link.replace(/>[^<]*<\/a>$/, `>${bilingual(labels[cited.kind], number)}</a>`);
-    });
+      edits.push({
+        start: openEnd + 1,
+        end: closeStart,
+        text: bilingual(labels[cited.kind], number),
+      });
+    }
+  }
+  return applyReplacements(content, edits);
 }
 
 export interface StatementOnPage {
@@ -250,32 +320,30 @@ export interface StatementOnPage {
   solution: Solution | undefined;
 }
 
-export function statementsOnPage(html: string): StatementOnPage[] {
-  const numbered = new Set(
-    [...html.matchAll(numberSlot)].flatMap(([, , written = "", number = ""]) =>
-      number === "" ? [] : [unescapedAttribute(written)],
-    ),
-  );
-  return statementsAndProofs(html).inOrder.map(({ id, kind, solution }) => ({
-    id,
-    numbered: numbered.has(id),
-    kind,
-    solution,
-  }));
-}
-
 export interface ProofOnPage {
   of: string;
   proves: StatementKind | undefined;
 }
 
-export function proofsOnPage(html: string): ProofOnPage[] {
-  const { statements, proofs } = statementsAndProofs(html);
-  return proofs.map(({ of }) => ({ of, proves: statements.get(of)?.kind }));
-}
-
-export function unresolvedCitationsOnPage(html: string): string[] {
-  return [...html.matchAll(unresolvedCitation)].map(([, written = ""]) =>
-    unescapedAttribute(written),
+export function pageStatements(html: string): {
+  statements: StatementOnPage[];
+  proofs: ProofOnPage[];
+  unresolvedCitations: string[];
+} {
+  const { inOrder, statements, proofs, numberSlots, unresolvedCitations } = scanStatements(html);
+  const numbered = new Set(
+    numberSlots.flatMap(({ id, innerStart, innerEnd }) =>
+      innerEnd > innerStart ? [id] : [],
+    ),
   );
+  return {
+    statements: inOrder.map(({ id, kind, solution }) => ({
+      id,
+      numbered: numbered.has(id),
+      kind,
+      solution,
+    })),
+    proofs: proofs.map(({ of }) => ({ of, proves: statements.get(of)?.kind })),
+    unresolvedCitations,
+  };
 }

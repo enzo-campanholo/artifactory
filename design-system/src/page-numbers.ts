@@ -1,8 +1,13 @@
-import { attributeValue, tags, withInserted, type Insertion } from "./html-tags.ts";
+import { applyReplacements, scanHtml, type Replacement } from "./html-reader.ts";
 
 // The page's CSS prints each number from `data-number` on the element that shows it.
-function numberAt(tagEnd: number, number: string): Insertion {
-  return { at: tagEnd, text: ` data-number="${number}"` };
+function numberAt(tagEnd: number, number: string): Replacement {
+  return { start: tagEnd, end: tagEnd, text: ` data-number="${number}"` };
+}
+
+function classList(attributes: ReadonlyMap<string, string>): string[] {
+  const value = attributes.get("class");
+  return value === undefined || value.trim() === "" ? [] : value.trim().split(/\s+/);
 }
 
 // A section's number goes on its h2, a clause's on a paragraph or h3 of the main column, or on a
@@ -10,30 +15,30 @@ function numberAt(tagEnd: number, number: string): Insertion {
 // series per section, so a proof, an example's solution and anything in a list or a question take
 // none.
 export function withSectionAndClauseNumbers(content: string): string {
-  const numbers: Insertion[] = [];
+  const numbers: Replacement[] = [];
   let section = 0;
   let clause = 0;
   let statementNumber: string | undefined;
-  for (const tag of tags(content)) {
-    if (tag.closing) continue;
-    const { element, attributes, depth, end } = tag;
-    if (statementNumber !== undefined && depth === 1) numbers.push(numberAt(end, statementNumber));
+  for (const token of scanHtml(content)) {
+    if (token.kind !== "open") continue;
+    const { name, attributes, depth, insertAt } = token;
+    if (statementNumber !== undefined && depth === 1) numbers.push(numberAt(insertAt, statementNumber));
     statementNumber = undefined;
-    if (depth === 0 && element === "h2") {
+    if (depth === 0 && name === "h2") {
       section += 1;
       clause = 0;
-      numbers.push(numberAt(end, String(section)));
+      numbers.push(numberAt(insertAt, String(section)));
     } else if (depth === 0 && section > 0) {
-      const isStatement = attributeValue(attributes, "data-statement-id") !== undefined;
-      if (element === "p" || element === "h3" || isStatement) {
+      const isStatement = attributes.has("data-statement-id");
+      if (name === "p" || name === "h3" || isStatement) {
         clause += 1;
         const number = `${String(section)}.${String(clause)}`;
         if (isStatement) statementNumber = number;
-        else numbers.push(numberAt(end, number));
+        else numbers.push(numberAt(insertAt, number));
       }
     }
   }
-  return withInserted(content, numbers);
+  return applyReplacements(content, numbers);
 }
 
 // Reads each section's number from its h2's `data-number`, so it runs after
@@ -44,52 +49,55 @@ export function withSectionAndClauseNumbers(content: string): string {
 // Nothing in a question's model answer or explanation takes one: a number on a figure the page
 // hides would leave a gap in the series the owner sees.
 export function withEquationFigureAndDiagramNumbers(content: string): string {
-  const numbers: Insertion[] = [];
+  const numbers: Replacement[] = [];
   let equation = 0;
   let section: string | undefined;
   const drawings = { figure: 0, diagram: 0 };
   let inStatementOrProof = false;
   let revealedDepth: number | undefined;
   const openFigures: { depth: number; number: string }[] = [];
-  for (const tag of tags(content)) {
-    if (tag.closing) {
-      if (tag.depth === revealedDepth) revealedDepth = undefined;
-      if (openFigures.at(-1)?.depth === tag.depth) openFigures.pop();
+  for (const token of scanHtml(content)) {
+    if (token.kind === "close") {
+      if (token.depth === revealedDepth) revealedDepth = undefined;
+      if (openFigures.at(-1)?.depth === token.depth) openFigures.pop();
       continue;
     }
-    const { element, attributes, depth, end } = tag;
-    const classes = attributeValue(attributes, "class")?.split(" ") ?? [];
+    if (token.kind !== "open") continue;
+    const { name, attributes, selfClosing, depth, insertAt } = token;
+    const classes = classList(attributes);
     if (depth === 0) {
       inStatementOrProof = classes.includes("statement") || classes.includes("proof");
-      if (element === "h2") {
-        section = attributeValue(attributes, "data-number");
+      if (name === "h2") {
+        section = attributes.get("data-number");
         drawings.figure = 0;
         drawings.diagram = 0;
       }
     }
     if (revealedDepth !== undefined) continue;
     if (classes.includes("question-revealed")) {
-      revealedDepth = depth;
+      if (!selfClosing) revealedDepth = depth;
     } else if (
       classes.includes("equation") &&
       (depth === 0 || (depth === 1 && inStatementOrProof))
     ) {
       equation += 1;
-      numbers.push(numberAt(end, String(equation)));
+      numbers.push(numberAt(insertAt, String(equation)));
     } else if (
-      element === "figure" &&
+      name === "figure" &&
       (classes.includes("figure") || classes.includes("diagram"))
     ) {
       const kind = classes.includes("figure") ? "figure" : "diagram";
       drawings[kind] += 1;
       const count = String(drawings[kind]);
-      openFigures.push({ depth, number: section === undefined ? count : `${section}.${count}` });
+      if (!selfClosing) {
+        openFigures.push({ depth, number: section === undefined ? count : `${section}.${count}` });
+      }
     } else if (classes.includes("figure-number")) {
       const figure = openFigures.at(-1);
-      if (figure !== undefined) numbers.push(numberAt(end, figure.number));
+      if (figure !== undefined) numbers.push(numberAt(insertAt, figure.number));
     }
   }
-  return withInserted(content, numbers);
+  return applyReplacements(content, numbers);
 }
 
 // A question's number is written on the element that names it: a question's header, a matching
@@ -109,11 +117,11 @@ export function withQuestionNumbers(
   questions: readonly { id: string; number: number }[],
 ): string {
   const numberOf = new Map(questions.map(({ id, number }) => [id, String(number)]));
-  const numbers: Insertion[] = [];
-  for (const tag of tags(content)) {
-    if (tag.closing) continue;
+  const numbers: Replacement[] = [];
+  for (const token of scanHtml(content)) {
+    if (token.kind !== "open") continue;
     const numberFor = (attribute: string) => {
-      const id = attributeValue(tag.attributes, attribute);
+      const id = token.attributes.get(attribute);
       return id === undefined ? undefined : numberOf.get(id);
     };
     const own = numberFor("data-question-number");
@@ -121,7 +129,7 @@ export function withQuestionNumbers(
     const last = numberFor("data-question-range-to");
     const number =
       own ?? (first === undefined || last === undefined ? undefined : `${first}–${last}`);
-    if (number !== undefined) numbers.push(numberAt(tag.end, number));
+    if (number !== undefined) numbers.push(numberAt(token.insertAt, number));
   }
-  return withInserted(content, numbers);
+  return applyReplacements(content, numbers);
 }
