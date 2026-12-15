@@ -79,14 +79,17 @@ function boxReport(shown: readonly (ShownAnswer | undefined)[]): ShownAnswer | u
     : undefined;
 }
 
+function sameResponse(previous: Json | undefined, next: Json | undefined): boolean {
+  return previous === next || JSON.stringify(previous) === JSON.stringify(next);
+}
+
 function samePageAnswer(previous: PageAnswer | undefined, next: PageAnswer | undefined): boolean {
   if (previous === next) return true;
   if (previous === undefined || next === undefined) return false;
   return (
     previous.status === next.status &&
     previous.mark === next.mark &&
-    (previous.response === next.response ||
-      JSON.stringify(previous.response) === JSON.stringify(next.response))
+    sameResponse(previous.response, next.response)
   );
 }
 
@@ -165,11 +168,17 @@ export abstract class QuestionBox extends HTMLElement {
   #show(store: Store) {
     const notShownYet = this.inert;
     const current = this.answers.map((answer) => answer.currentAnswer(store));
+    // A change that leaves this box's answers as they were needs no new paint, unless the browser
+    // restored a control over a shown answer, which showing it again puts back.
     if (
       !notShownYet &&
       this.#lastAnswers !== undefined &&
       current.length === this.#lastAnswers.length &&
-      current.every((answer, index) => samePageAnswer(this.#lastAnswers?.[index], answer))
+      current.every((answer, index) => samePageAnswer(this.#lastAnswers?.[index], answer)) &&
+      this.answers.every((answer, index) => {
+        const saved = current[index];
+        return saved === undefined || sameResponse(answer.readResponse(), saved.response);
+      })
     ) {
       return;
     }

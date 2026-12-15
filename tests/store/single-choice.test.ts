@@ -212,3 +212,21 @@ test("the saved answer is only the option chosen and its mark, explanation or no
   ]);
   expect(answer).toMatchObject({ questionId: "capital", response: 2, mark: "right" });
 });
+
+test("an option the browser restores over a saved answer gives way to the saved one at the store's next change", async () => {
+  const transport = seededTransport([attemptWith(2, "right")]);
+  const { question, store } = await loadedSingleChoice(transport, [attemptWith(2, "right")]);
+  const option = (value: number) =>
+    question.querySelector<HTMLInputElement>(`input[value="${String(value)}"]`);
+  expect(option(2)?.checked).toBe(true);
+  // Form restoration writes the control with no input event, then the page shows again.
+  if (option(1) !== null) option(1).checked = true;
+  window.dispatchEvent(new Event("pageshow"));
+
+  const refreshed = nextChange(store);
+  returnToTab();
+  await refreshed;
+
+  expect(option(2)?.checked).toBe(true);
+  expect(option(1)?.checked).toBe(false);
+});
