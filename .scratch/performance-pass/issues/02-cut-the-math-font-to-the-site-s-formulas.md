@@ -1,6 +1,6 @@
 # 02: Cut the math font to the site's formulas
 
-Status: claimed
+Status: resolved
 Blocked by: None (01 is resolved)
 
 Source: the owner's answer in the orchestrator thread on 2026-12-15, below, and the bytes goal of `01-performance-pass.md`.
@@ -119,3 +119,16 @@ Addressed every finding from the independent review; ticket stays `claimed` for 
     - All 20 math pages × desktop & phone (40 cases, 3,700 visible `<math>` elements, 25,828 descendant boxes): **`boxDiffs=0`, `px=0 strong=0`** on all 40 cases.
     - Mobile FCP on the two previously flagged math pages (n=16 interleaved): recovered to parity (`p=0.099` and `p=0.085`; the slightly larger 75.3 KB cut with all stretchy operators lands right after `renderStart` on Slow 4G while still dropping the 3rd relayout LoAF and cutting `load` by −8.8% / −12.2% and `fonts` by −7.8% / −11.2%).
     - Answer-save latency on the previously flagged multi-math-font page: isolated with per-step and CDP `Network.responseReceived` tracing. Main-thread interaction work is identical (`throttleNet=false` at 4× CPU: `161.7 → 159.8 ms`; `dLayout` `8.5 → 8.5 ms`, `dStyle` `29.9 → 30.6 ms`, `saved - fetchEnd` `69.3 → 69.4 ms`); the entire +5.7 ms (n=16: `294.0 → 299.7 ms`) shift occurs strictly inside `sendEnd` (`3.3–14.4 ms`) of the CDP Slow-4G-throttled `PUT` upload, because `document.fonts.ready` finishes ~306 ms earlier and shifts the fixed-delay click relative to Chromium's periodic throttling upload tick.
+
+### 2026-12-15: closed
+
+The orchestrator closed this after an independent Opus review of `a32de7c` (verdict: merge after fixes) and its own reading of the fixes in `2f5e698`.
+
+- **Review findings, all addressed:** every MathML Core stretchy operator the font has is kept, so math inserted at runtime with 〈 〉 ↚ ↛ ⟵ ⟹ and the like lays out as before; the tests read coverage from the font file and hard-coded spec lists rather than from the build's own code, and catch the dropped-autohinter-letters mutation; the comment says why; the speed tool measures TTI.
+- **First paint:** the review measured mobile FCP +116 ms (p=0.000) on one private math page, because the 60 KB cut then finished before the first frame and that frame laid out every formula in the real font. With the stretchy operators kept, the cut is 75 KB and lands just after the first frame on Slow 4G, and FCP is at parity (p=0.099). It is a race, not a fix: on a network where the cut arrives just before the first frame, that frame lays out the formulas in the real font and the trade can come back, though the formulas then never repaint. The core on `main` has the same race at its own size.
+- **Answer save on one private page (+5.7 ms):** the main thread's work is identical unthrottled (161.7 → 159.8 ms); the shift sits inside the throttled upload of the save request, whose timing moves because the page's fonts finish ~306 ms earlier.
+- **Result:** public cut 68.6 KB, private 75.3 KB, against the 124.2 KB core; math pages 10.6–20.9% lighter (Brotli), pages without math byte-identical, every formula's boxes and pixels unchanged on the public and private builds.
+
+**Unresolved (the owner):** the cut's file name, and the stylesheet that declares it, change whenever a formula anywhere on the site adds a character the cut doesn't have, so returning readers download the 69–75 KB cut again where the core stayed cached. Keeping a broader stable set of characters would make that rarer at the cost of a larger cut. This blocks nothing.
+
+**Not covered:** the collector reads `<math>` in the HTML only, not math encoded inside scripts or JSON; nothing on the site has any today, and such math would still render from the cut and its fallbacks, with 1/64 px width differences on characters outside the cut. Speed was re-measured on three private pages, not on the other three the review sampled. Safari and Firefox were not measured.
