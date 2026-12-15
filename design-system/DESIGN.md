@@ -85,7 +85,7 @@ typography:
     lineHeight: 1.6
     fontVariation: "\"MONO\" 1"
   math:
-    fontFamily: "STIX Two Math, math"
+    fontFamily: "STIX Two Math, STIX Two Math Full, math"
     fontSize: "1.1em"
     fontWeight: 400
 rounded:
@@ -287,7 +287,7 @@ One ink, one ground, one grey for what is unavailable. Light leads; print forces
 **Display Font:** Archivo Variable (the frame; Arial Narrow fallback), condensed with `font-stretch`
 **Body Font:** STIX Two Text Variable (Georgia fallback)
 **Mono Font:** Recursive Variable with `"MONO" 1` (ui-monospace fallback)
-**Math Font:** STIX Two Math, loaded with its full unicode range in `rich-content.css`
+**Math Font:** STIX Two Math, loaded in two files by `math.css`: a core with every glyph and stretchy variant standard formulas use, and the full font for rarer symbols
 
 **Character:** The narrow grotesque of a standards body's masthead over the book face of a printed reference, so the frame reads as apparatus and the copy as text; prose and formulas share one hand.
 

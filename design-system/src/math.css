@@ -1,29 +1,41 @@
 @import "temml/dist/Temml-Local.css" layer(temml);
 
-/* Split STIX Two Math across two unicode ranges so standard formulas download the ~104 KB core
-   subset, and rare symbols the full font, without losing a glyph. The core keeps every glyph,
-   stretchy variant and MATH value of its range, built from @fontsource/stix-two-math with fontTools
-   4.63: `pyftsubset stix-two-math-latin-400-normal.woff2 --unicodes=<the range below>
-   --layout-features='*' --flavor=woff2`. */
+/* STIX Two Math comes in two files so that standard formulas download only a ~124 KB core and rare
+   symbols the full font, without losing a glyph. The core keeps every glyph, stretchy variant and
+   MATH value of its range, built from @fontsource/stix-two-math with fontTools 4.63:
+   `pyftsubset stix-two-math-latin-400-normal.woff2 --unicodes=<the range below>
+   --layout-features='*' --flavor=woff2`.
+
+   MathML reads an operator's size variants and constructions from the first font of its family
+   list only, so the core's range takes in every code point that has them (⨁, ⟦, ⏞ and the rest).
+   The full font is a family of its own after the core's: two faces in one family made Chrome lay
+   out every formula again once the core loaded, at about 15 ms a page. */
 @font-face {
   font-family: "STIX Two Math";
   src: url("./fonts/stix-two-math-core.woff2") format("woff2");
   font-display: swap;
   unicode-range:
     U+0020-007E, U+00A0-00FF, U+0300-036F, U+0391-03C9, U+03D1, U+03D5-03D6, U+03F0-03F1, U+03F5,
-    U+2000-209F, U+20D0-214F, U+2190-219B, U+21A6, U+21CC, U+21D0-21D5, U+2200-22FF, U+2308-230B,
-    U+2329-232A, U+27E8-27E9, U+27F5-27FA, U+1D400-1D467, U+1D6A8-1D71B, U+1D7CE-1D7D7;
+    U+2000-209F, U+20D0-214F, U+2190-219B, U+21A4, U+21A6, U+21A9-21AA, U+21BC-21BD, U+21C0-21C1,
+    U+21CC, U+21D0-21D5, U+21DA-21DB, U+2200-22FF, U+2308-230B, U+2329-232A, U+23B0-23B1,
+    U+23B4-23B5, U+23DC-23E1, U+2772-2773, U+27E6-27EB, U+27F0-27F1, U+27F5-27FA, U+290A-290B,
+    U+294E, U+2950, U+295A-295B, U+295E-295F, U+2983-2986, U+2A00-2A1C, U+2AFC, U+2AFF,
+    U+1D400-1D467, U+1D6A8-1D71B, U+1D7CE-1D7D7;
 }
 
+/* The rest of the font, limited to what the core leaves out so that no formula downloads it for a
+   character the core has. */
 @font-face {
-  font-family: "STIX Two Math";
+  font-family: "STIX Two Math Full";
   src: url("@fontsource/stix-two-math/files/stix-two-math-latin-400-normal.woff2") format("woff2");
   font-display: swap;
   unicode-range:
     U+0100-02FF, U+0370-0390, U+03CA-03D0, U+03D2-03D4, U+03D7-03EF, U+03F2-03F4, U+03F6-1FFF,
-    U+20A0-20CF, U+2150-218F, U+219C-21A5, U+21A7-21CB, U+21CD-21CF, U+21D6-21FF, U+2300-2307,
-    U+230C-2328, U+232B-27E7, U+27EA-27F4, U+27FB-1D3FF, U+1D468-1D6A7, U+1D71C-1D7CD,
-    U+1D7D8-10FFFF;
+    U+20A0-20CF, U+2150-218F, U+219C-21A3, U+21A5, U+21A7-21A8, U+21AB-21BB, U+21BE-21BF,
+    U+21C2-21CB, U+21CD-21CF, U+21D6-21D9, U+21DC-21FF, U+2300-2307, U+230C-2328, U+232B-23AF,
+    U+23B2-23B3, U+23B6-23DB, U+23E2-2771, U+2774-27E5, U+27EC-27EF, U+27F2-27F4, U+27FB-2909,
+    U+290C-294D, U+294F, U+2951-2959, U+295C-295D, U+2960-2982, U+2987-29FF, U+2A1D-2AFB,
+    U+2AFD-2AFE, U+2B00-1D3FF, U+1D468-1D6A7, U+1D71C-1D7CD, U+1D7D8-10FFFF;
 }
 
 @layer base {
