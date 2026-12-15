@@ -875,7 +875,7 @@ owner must see a step's marks and its table's rows together to follow the step, 
 and its table of keys and parents, which stacked sit a scroll apart; most Stages leave it out.
 With `beside`, on a wide screen, the tables sit beside the drawing when the Stage holds `figure`
 and only tables between its tags, and both fit at their own widths: the drawing's width, 24px
-and the widest table's width come to 680px or less, as a 425px graph beside a table of keys and
+and the widest table's width come to 592px or less, as a 380px graph beside a table of keys and
 parents does. Otherwise, and always on a phone, a tablet and paper, the tables sit under the
 drawing. Code or prose between the tags keeps everything under the drawing, so write the prose
 about the Stage before or after it. With `choose`, write the table's cells as wide as any step

@@ -99,7 +99,7 @@ spacing:
   space-6: "4rem"
   inset: "0.625rem"
   gutter: "1.25rem"
-  measure: "42.5rem"
+  measure: "37rem"
   hang: "1.5rem"
   target: "2.75rem"
   sign-size: "1.25rem"
@@ -297,7 +297,7 @@ One ink, one ground, one grey for what is unavailable. Light leads; print forces
 - **Subject** (800, `--font-size-subject`, 72% wide): the subject in the masthead's ident row, the one place the frame goes heaviest and narrowest. The contents sheet's heading uses 800 at 80%.
 - **Headline** (700, `--font-size-heading-2`, 1.2, 88% wide): h2 section openers, numbered; 1.5rem on the phone. The titles of the Library's In progress rows use this size at 80% wide; its list of every artifact sets them at the Title size, 80% wide.
 - **Title** (700, `--font-size-heading-3`, 1.25): h3, numbered as a clause.
-- **Body** (400, strong 600, `--font-size-body`, 1.6): prose, prompts, options, the answer field, within the 42.5rem measure. A note's text is 0.85em at 1.45.
+- **Body** (400, strong 600, `--font-size-body`, 1.6): prose, prompts, options, the answer field, within the 37rem measure (see The Measure Rule). A note's text is 0.85em at 1.45.
 - **Frame** (500, numbers 600, strong 700, 1rem / small 0.9375rem, 1.3): running head, ident row, contents rows, buttons, text actions, notices, history, the stepper counter, clause and equation numbers, option letters, a statement's, solution's or proof's run-in label.
 - **Caption** (500, number 700, 0.875rem): figure and diagram captions, the answer fields' label (600), the model answer's and the explanation's headings and the right answer's label (700).
 - **Label** (700, 0.8125rem, +0.08em, uppercase): the heading of a ruled list ("Sumário", "Suas tentativas", and the Library's "In progress", "To revisit" and "All artifacts") and a note's run-in "Nota" (0.06em).
@@ -314,7 +314,7 @@ Headings use `text-wrap: balance`. An artifact's paragraphs and list items, in p
 
 ## Layout
 
-One reading column of `--measure` (42.5rem), centred on the screen, with `--gutter` (1.25rem) sides and the safe-area insets.
+One reading column of `--measure` (37rem), centred on the screen, with `--gutter` (1.25rem) sides and the safe-area insets.
 
 - **Desktop (`width >= 64rem`):** a three-track grid: the rail (12rem), a 5.5rem gap and the column. Section, clause and h3 numbers hang in the gap on their text's baseline, set flush right on one edge `--hang` (1.5rem) left of the column's text edge, so each number stands the same distance from its text however many figures it has. The rail is sticky under the notices, and its main button spans the rail.
 - **Wide desktop (`width >= 80rem`):** five tracks, rail | gap | column | gap | notes, with the rail and notes column at `clamp(12.5rem, 15.8vw, 14.25rem)` and the gaps at `clamp(5rem, 6.1vw, 5.5rem)`, so the column stays centred and the margins grow, not the measure. Notes sit in the right column level with their paragraph's first line.
@@ -325,6 +325,8 @@ One reading column of `--measure` (42.5rem), centred on the screen, with `--gutt
 Spacing steps are `--space-1` to `--space-6` (0.25, 0.5, 1, 1.5, 2.5, 4 rem). Sections open `--block-clearance` below what precedes them; the end of the page opens 4rem below the content.
 
 ### Named Rules
+**The Measure Rule.** The column is a textbook's type area: 37rem, so the body's 19px STIX Two Text holds about 70 characters a full line (60 to 75, rarely 78), in Portuguese as in English, and questions, step captions and list items about 65. The type size and the 1.6 leading set the page's colour; the measure keeps the eye's return to the next line short, as a printed maths textbook's does. Everything in the column holds to it: the running head, every rule, prose, questions, code, tables, figures, D2 diagrams and Stages, so the page has one type area and one right edge. Nothing breaks out of it: code or a table wider than the column scrolls sideways, a figure scales down, and a `beside` Stage whose drawing, 24px and table don't fit in it sets its tables under the drawing. A wider screen widens the margins, never the measure; a narrower one narrows the column below it. The Library and the drafts page take the same column, so the running head stands at the same width on every page.
+
 **The Inset Rule.** Text between two rules is inset `--inset` (0.625rem) from both ends: contents rows, masthead rows, history and revisit rows, the folded contents line, Library rows, code. Boxes (buttons, stepper arrows, question boxes) sit exactly on the rule's edge.
 
 **The Text Edge Rule.** Every horizontal rule in the column runs from the text edge to the column's right edge. Nothing pokes into the gutter; a section's number hangs outside its rule. The one exception, used sparingly, is a Stage that opts in with `beside`, its drawing and tables side by side on a wide screen: the drawing's rules run from the text edge to its own width and the tables' from `--space-4` past it to the column's right edge, their top rules on one line.
