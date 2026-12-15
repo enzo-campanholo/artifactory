@@ -93,7 +93,7 @@ An artifact that is built and committed but hidden from the Library. Drafts are 
 _Avoid_: Unpublished, WIP
 
 **Library**:
-The home page listing every non-draft artifact, newest published date first, filterable by subject. Each artifact with questions shows the status of its latest attempt, and the page ends with what each latest attempt has to revisit.
+The home page listing every non-draft artifact, newest published date first, filterable by subject. It opens with what the owner is studying: the artifacts whose latest attempt is in progress (answered in part), then what each latest attempt has to revisit, and then lists every artifact, each with the status of its latest attempt.
 _Avoid_: Home, index, dashboard, gallery
 
 **Drafts page**:

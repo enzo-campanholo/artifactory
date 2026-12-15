@@ -49,11 +49,11 @@ function mountLibrary(block = listedQuestions) {
   const template = document.createElement("template");
   template.innerHTML = `
     <main class="page">
-      <ol class="library-list">
-        <li class="library-row" data-artifact-id="e1g3nv4l" data-subject="Linear Algebra"><a class="library-title" href="/eigenvalues/" lang="en">Eigenvalues</a></li>
-        <li class="library-row" data-artifact-id="l1m1t3s1" data-subject="Cálculo"><a class="library-title" href="/limites/" lang="pt-BR">Limites</a></li>
-        <li class="library-row" data-artifact-id="b4s3sn1t" data-subject="Bioquímica"><a class="library-title" href="/bases-nitrogenadas/" lang="pt-BR">Bases nitrogenadas</a></li>
-        <li class="library-row" data-artifact-id="d3r1v4d4" data-subject="Cálculo"><a class="library-title" href="/derivadas/" lang="pt-BR">Derivadas</a></li>
+      <ol class="library-index">
+        <li class="library-index-row" data-artifact-id="e1g3nv4l" data-subject="Linear Algebra"><a class="library-index-title" href="/eigenvalues/" lang="en">Eigenvalues</a></li>
+        <li class="library-index-row" data-artifact-id="l1m1t3s1" data-subject="Cálculo"><a class="library-index-title" href="/limites/" lang="pt-BR">Limites</a></li>
+        <li class="library-index-row" data-artifact-id="b4s3sn1t" data-subject="Bioquímica"><a class="library-index-title" href="/bases-nitrogenadas/" lang="pt-BR">Bases nitrogenadas</a></li>
+        <li class="library-index-row" data-artifact-id="d3r1v4d4" data-subject="Cálculo"><a class="library-index-title" href="/derivadas/" lang="pt-BR">Derivadas</a></li>
       </ol>
       <library-revisit></library-revisit>
     </main>
@@ -331,7 +331,7 @@ const keptWrong = {
 };
 
 const sectionFromKeptWrong =
-  '<section class="page-close"><div><h2 class="page-close-heading">To revisit</h2>' +
+  '<section class="library-part"><h2 class="library-label">To revisit</h2>' +
   '<div class="library-revisit-group" data-artifact-id="e1g3nv4l" data-subject="Linear Algebra">' +
   '<h3 class="library-revisit-title" id="library-revisit-e1g3nv4l" lang="en">Eigenvalues</h3>' +
   '<ol class="revisit-list" aria-labelledby="library-revisit-e1g3nv4l">' +
@@ -343,7 +343,7 @@ const sectionFromKeptWrong =
   '<li><a href="/derivadas/#q-regra-da-potencia">Question 1</a></li>' +
   '<li><a href="/derivadas/#q-por-que-2x">Question 2</a><span lang="pt-BR">A derivada de <math><msup><mi>x</mi><mi>n</mi></msup></math></span></li>' +
   '<li><a href="/derivadas/#q-regra-da-cadeia">Question 3</a><span lang="pt-BR">Regra da cadeia</span></li>' +
-  "</ol></div></div></section>";
+  "</ol></div></section>";
 
 test("this device's copy paints what to revisit before the load, and a load that agrees leaves it as it is", async () => {
   const { statuses, release } = openLibraryBeforeLoad(keptWrong);

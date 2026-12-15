@@ -5,6 +5,7 @@ import { listedArtifacts } from "../library.ts";
 
 <LibraryLayout
   heading="Drafts"
+  everything="All drafts"
   empty="No drafts. An agent's draft is listed here until it's published."
   artifacts={await listedArtifacts({ drafts: true })}
   otherList={{ href: "/", label: "Library" }}

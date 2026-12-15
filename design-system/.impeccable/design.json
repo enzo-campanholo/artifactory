@@ -252,7 +252,7 @@
       "close": {
         "displayName": "Close",
         "cssVar": "--font-size-close",
-        "purpose": "The end of the page's heading, on an artifact page and on the Library and the drafts page; font-stretch 80%."
+        "purpose": "The end of the page's heading on an artifact page; font-stretch 80%."
       },
       "subject": {
         "displayName": "Subject",
@@ -262,7 +262,7 @@
       "headline": {
         "displayName": "Headline",
         "cssVar": "--font-size-heading-2",
-        "purpose": "Numbered h2 section openers; 1.5rem on the phone. Library titles use this size at 80%."
+        "purpose": "Numbered h2 section openers; 1.5rem on the phone. The Library's In progress titles use this size at 80%."
       },
       "title": {
         "displayName": "Title",
@@ -316,7 +316,7 @@
         "name": "title",
         "cssVar": "--font-stretch-title",
         "value": "80%",
-        "purpose": "The title, the close heading, the sheet heading, Library titles."
+        "purpose": "The title, the close heading, the sheet heading, Library titles and the titles of its list's lines."
       },
       {
         "name": "subject",
@@ -339,7 +339,7 @@
       {
         "name": "rule-heavy",
         "value": "4px",
-        "purpose": "Under the running head, 34px to its foot and at the same place on every page (the page's top padding is 1.5rem below 64rem and 2.5rem from it), above the end of the page (an artifact's, the Library's and the drafts page's), the bar's and sheet's top edges."
+        "purpose": "Under the running head, 34px to its foot and at the same place on every page (the page's top padding is 1.5rem below 64rem and 2.5rem from it), above the end of the page, the bar's and sheet's top edges."
       },
       {
         "name": "not-saved",
@@ -410,7 +410,7 @@
       {
         "name": "library-narrow",
         "value": "40rem",
-        "purpose": "Below this a Library row's status drops under its meta."
+        "purpose": "Below this an In progress row's status drops under its meta, and a line of the Library's list drops its status and date under its title."
       }
     ],
     "cascadeLayers": "tokens, temml, base, components (written first by each layout via LayerOrder.astro)",
@@ -522,17 +522,33 @@
       "name": "Library Row",
       "kind": "custom",
       "refersTo": "library-row",
-      "description": "A ruled Library row; the status appears only once the artifact has answers, painted with the row from the device's last load. A public artifact's meta line ends with \"Public\" after the date, in Frame strong (700) with no box, fill or grey, English on every row and never on the drafts page; it prints. Long words wrap inside the row.",
+      "description": "A ruled In progress row, at the top of the Library and the drafts page; the status appears only once the artifact has answers, painted with the row from the device's last load. A public artifact's meta line ends with \"Public\" after the date, in Frame strong (700) with no box, fill or grey, English on every row and never on the drafts page; it prints. Long words wrap inside the row.",
       "html": "<ul class=\"ds-lib\"><li><a href=\"#\">Dinâmica</a><p class=\"ds-lib-meta\">Física I · 12 out 2026</p><p class=\"ds-lib-status\">In progress · 3 of 8 answered</p></li><li><a href=\"#\">Integrais de linha</a><p class=\"ds-lib-meta\">Cálculo III · 10 out 2026 · <strong>Public</strong></p></li></ul>",
       "css": ".ds-lib { margin: 0; padding: 0; list-style: none; border-block-start: var(--rule) solid var(--color-text); font-family: var(--font-frame); font-stretch: var(--font-stretch-frame); color: var(--color-text); } .ds-lib li { position: relative; display: grid; grid-template-columns: 1fr auto; overflow-wrap: anywhere; align-items: baseline; gap: 0.375rem var(--space-3); padding: 0.75rem var(--inset) 0.875rem; border-block-end: var(--rule) solid var(--color-text); } .ds-lib a { grid-column: 1; color: inherit; font-size: var(--font-size-heading-2); font-stretch: var(--font-stretch-title); font-weight: 700; line-height: var(--line-height-heading); text-decoration: none; } .ds-lib a::after { content: \"\"; position: absolute; inset: 0; } .ds-lib a:hover { text-decoration: underline var(--underline); text-decoration-skip-ink: none; text-underline-position: under; text-underline-offset: 6%; } .ds-lib-meta { grid-column: 1; margin: 0; font-size: var(--font-size-frame-small); font-weight: 500; } .ds-lib-meta strong { font-weight: 700; } .ds-lib-status { grid-column: 2; grid-row: 1; margin: 0; font-size: var(--font-size-frame-small); font-weight: 500; font-variant-numeric: tabular-nums; text-align: end; }"
+    },
+    {
+      "name": "Library Line",
+      "kind": "custom",
+      "refersTo": "library-line",
+      "description": "One line per artifact in the Library's and the drafts page's list of every artifact, under \"All artifacts\" (\"All drafts\"): the title (Title size, 80% wide, 700) with the whole line as its hit area, and on the right the latest attempt's status (\"Finished\", or \"N of M\" while in progress), the date and \"Public\" on a public artifact, all three dropping under the title below 40rem. At least 44px high, between 1px rules, text inset 0.5rem by the inset. No subject, number or month heading; the subject filter shows one subject at a time.",
+      "html": "<ol class=\"ds-line\"><li><a href=\"#\" lang=\"pt-BR\">Dinâmica</a><p><span>3 of 8</span> · 12 Oct 2026</p></li><li><a href=\"#\" lang=\"pt-BR\">Integrais de linha</a><p><span>Finished</span> · 10 Oct 2026 · <strong>Public</strong></p></li><li><a href=\"#\" lang=\"en\">Eigenvalues</a><p>8 Oct 2026</p></li></ol>",
+      "css": ".ds-line { margin: 0; padding: 0; list-style: none; border-block-start: var(--rule) solid var(--color-text); font-family: var(--font-frame); font-stretch: var(--font-stretch-frame); color: var(--color-text); } .ds-line li { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 0.125rem var(--space-3); box-sizing: border-box; min-block-size: var(--target); padding: 0.5rem var(--inset); border-block-end: var(--rule) solid var(--color-text); overflow-wrap: anywhere; } .ds-line a { color: inherit; font-size: var(--font-size-heading-3); font-stretch: var(--font-stretch-title); font-weight: 700; line-height: var(--line-height-heading-3); text-decoration: none; } .ds-line a::after { content: \"\"; position: absolute; inset: 0; } .ds-line p { margin: 0; font-size: var(--font-size-frame-small); font-weight: 500; font-variant-numeric: tabular-nums; } .ds-line strong { font-weight: 700; } @media (width < 40rem) { .ds-line li { grid-template-columns: 1fr; } }"
+    },
+    {
+      "name": "Way Back",
+      "kind": "nav",
+      "refersTo": "way-back",
+      "description": "The running head's back link, repeated inside the contents and at the end of the page: in the contents sheet's header right of the heading and before Fechar, at 1rem; under the rail's last contents row; and as the end of the page's last line, an artifact without questions ending with it alone after the close's 4px rule. The arrow and \"Biblioteca\" / \"Library\", or \"Rascunhos\" / \"Drafts\" on a draft, Archivo 500, a 44px cell, inset as the rows are. A visitor's form never shows it, and it doesn't print.",
+      "html": "<div class=\"ds-sheet-head\"><h2>Sumário</h2><a href=\"#\"><svg viewBox=\"0 0 20 20\" aria-hidden=\"true\"><path d=\"M16 10H4m5-5-5 5 5 5\"></path></svg>Biblioteca</a><button type=\"button\">Fechar</button></div>",
+      "css": ".ds-sheet-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-4); font-family: var(--font-frame); font-stretch: var(--font-stretch-frame); color: var(--color-text); } .ds-sheet-head h2 { margin: 0; font-size: 1.25rem; font-stretch: var(--font-stretch-title); font-weight: 800; } .ds-sheet-head a { display: inline-flex; align-items: center; gap: 0.375rem; min-block-size: var(--target); margin-inline-start: auto; color: inherit; font-size: var(--font-size-frame); font-weight: 500; text-decoration: underline var(--underline); text-underline-position: under; text-underline-offset: 6%; } .ds-sheet-head svg { inline-size: 1rem; block-size: 1rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: square; } .ds-sheet-head button { min-block-size: var(--target); padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: var(--font-size-frame); font-weight: 500; text-decoration: underline var(--underline); text-underline-position: under; text-underline-offset: 6%; }"
     },
     {
       "name": "Library To revisit",
       "kind": "custom",
       "refersTo": "library-revisit",
-      "description": "The end of the Library and the drafts page, drawn as an artifact page's end: after a 4px rule and 4rem of space, the Close heading \"To revisit\", then one group per artifact whose latest attempt marked a question wrong, in the list's order. Each group is the artifact's title as a plain heading (700, the Title size, 80% wide, in its own language) over the artifact page's revisit rows: \"Question N\" linking to the question, then its section in the artifact's language. Each list is named by its group's title. No lead-in, count or score. It paints with the rows from the statuses this device last loaded, as the statuses do, and the load corrects it in place. The subject filter narrows it with the list; nothing is drawn when there's nothing to revisit in the subject shown, and it doesn't print.",
+      "description": "The Library's and the drafts page's second part, after In progress and before every artifact: the Label heading \"To revisit\", then one group per artifact whose latest attempt marked a question wrong, in the list's order. Each group is the artifact's title as a plain heading (700, the Title size, 80% wide, in its own language, inset as a row's text is) over the artifact page's revisit rows: \"Question N\" linking to the question, then its section in the artifact's language. Groups stand 1rem apart. Each list is named by its group's title. No lead-in, count or score. It paints with the list from the statuses this device last loaded, as the statuses do, and the load corrects it in place. The subject filter narrows it with the list; nothing is drawn when there's nothing to revisit in the subject shown, and it doesn't print.",
       "html": "<section class=\"ds-close\"><h2>To revisit</h2><h3 lang=\"pt-BR\" id=\"ds-revisit-1\">Derivadas</h3><ol class=\"ds-revisit\" aria-labelledby=\"ds-revisit-1\"><li><a href=\"#\">Question 1</a></li><li><a href=\"#\">Question 4</a><span lang=\"pt-BR\">Regra da cadeia</span></li></ol><h3 lang=\"en\" id=\"ds-revisit-2\">Eigenvalues</h3><ol class=\"ds-revisit\" aria-labelledby=\"ds-revisit-2\"><li><a href=\"#\">Question 1</a><span lang=\"en\">Characteristic polynomial</span></li></ol></section>",
-      "css": ".ds-close { margin-block-start: var(--space-6); padding-block-start: 1.125rem; border-block-start: var(--rule-heavy) solid var(--color-text); font-family: var(--font-frame); font-stretch: var(--font-stretch-frame); color: var(--color-text); } .ds-close h2 { margin: 0 0 0.75rem; font-size: var(--font-size-close); font-stretch: var(--font-stretch-title); font-weight: 700; line-height: 1.2; } .ds-close h3 { margin: 0 0 var(--space-2); font-size: var(--font-size-heading-3); font-stretch: var(--font-stretch-title); font-weight: 700; line-height: var(--line-height-heading-3); } .ds-close ol + h3 { margin-block-start: var(--space-4); } .ds-revisit { margin: 0 0 var(--space-3); padding: 0; border-block-start: var(--rule) solid var(--color-text); list-style: none; font-size: var(--font-size-frame); font-weight: 500; line-height: var(--line-height-frame); } .ds-revisit li { position: relative; display: grid; grid-template-columns: 8.75rem 1fr; align-content: center; align-items: baseline; gap: 0 var(--space-3); box-sizing: border-box; min-block-size: var(--target); padding: 0.375rem var(--inset); border-block-end: var(--rule) solid var(--color-text); overflow-wrap: anywhere; } .ds-revisit a { color: inherit; text-decoration: underline var(--underline); text-decoration-skip-ink: none; text-underline-position: under; text-underline-offset: 6%; font-variant-numeric: tabular-nums; } .ds-revisit a::after { content: \"\"; position: absolute; inset: 0; } @media print { .ds-close { display: none; } }"
+      "css": ".ds-close { font-family: var(--font-frame); font-stretch: var(--font-stretch-frame); color: var(--color-text); } .ds-close h2 { box-sizing: border-box; min-block-size: 2.125rem; margin: 0; padding: 0 var(--inset) var(--space-2); font-size: var(--font-size-label); font-weight: 700; letter-spacing: var(--letter-spacing-label); line-height: var(--line-height-body); text-transform: uppercase; } .ds-close h3 { margin: 0 0 var(--space-2); padding-inline: var(--inset); font-size: var(--font-size-heading-3); font-stretch: var(--font-stretch-title); font-weight: 700; line-height: var(--line-height-heading-3); } .ds-close ol + h3 { margin-block-start: var(--space-3); } .ds-close ol:last-child { margin-block-end: 0; } .ds-revisit { margin: 0 0 var(--space-3); padding: 0; border-block-start: var(--rule) solid var(--color-text); list-style: none; font-size: var(--font-size-frame); font-weight: 500; line-height: var(--line-height-frame); } .ds-revisit li { position: relative; display: grid; grid-template-columns: 8.75rem 1fr; align-content: center; align-items: baseline; gap: 0 var(--space-3); box-sizing: border-box; min-block-size: var(--target); padding: 0.375rem var(--inset); border-block-end: var(--rule) solid var(--color-text); overflow-wrap: anywhere; } .ds-revisit a { color: inherit; text-decoration: underline var(--underline); text-decoration-skip-ink: none; text-underline-position: under; text-underline-offset: 6%; font-variant-numeric: tabular-nums; } .ds-revisit a::after { content: \"\"; position: absolute; inset: 0; } @media print { .ds-close { display: none; } }"
     },
     {
       "name": "Table",

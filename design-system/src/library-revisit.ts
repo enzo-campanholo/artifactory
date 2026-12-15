@@ -8,9 +8,9 @@ import { toRevisit } from "./scoring.ts";
 
 function listedRow(artifactId: string): { title: HTMLAnchorElement; subject: string } {
   const row = document.querySelector<HTMLElement>(
-    `.library-row[data-artifact-id="${CSS.escape(artifactId)}"]`,
+    `.library-index-row[data-artifact-id="${CSS.escape(artifactId)}"]`,
   );
-  const title = row?.querySelector<HTMLAnchorElement>(":scope > .library-title");
+  const title = row?.querySelector<HTMLAnchorElement>(":scope > .library-index-title");
   const subject = row?.dataset.subject;
   if (title == null || subject === undefined) {
     throw new Error(`The page doesn't list ${artifactId}`);
@@ -90,14 +90,9 @@ class LibraryRevisit extends HTMLElement {
       shown.append(
         element(
           "section",
-          { class: "page-close" },
-          // One item of the close's grid, so its gap doesn't space the heading and the groups.
-          element(
-            "div",
-            {},
-            element("h2", { class: "page-close-heading" }, "To revisit"),
-            ...groups,
-          ),
+          { class: "library-part" },
+          element("h2", { class: "library-label" }, "To revisit"),
+          ...groups,
         ),
       );
     }

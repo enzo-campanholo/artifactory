@@ -1,6 +1,6 @@
 # 01: Reach the Library from deep in an artifact
 
-Status: ready-for-agent
+Status: claimed
 Blocked by: None (can start immediately)
 
 Design-system work: run it in a local session with impeccable, after `PRODUCT.md` and `DESIGN.md`.

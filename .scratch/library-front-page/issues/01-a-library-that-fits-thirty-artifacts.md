@@ -1,6 +1,6 @@
 # 01: A Library that fits thirty artifacts
 
-Status: ready-for-agent
+Status: claimed
 Blocked by: None (can start immediately)
 
 Design-system work: run it in a local session with impeccable, after `PRODUCT.md` and `DESIGN.md`.

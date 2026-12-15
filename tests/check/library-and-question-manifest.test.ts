@@ -224,16 +224,27 @@ describe("a repo with published artifacts and drafts, some with questions", () =
           "The identity maps every vector to itself, so $I v = 1 \\cdot v$.",
           "",
           "</SingleChoice>",
+          "",
+          "## The characteristic polynomial",
+          "",
+          "Its roots are the eigenvalues.",
+          "",
+          "## Diagonalization",
+          "",
+          "A basis of eigenvectors diagonalizes the matrix.",
         ],
       ),
-      "artifacts/genetica/index.mdx": artifact([
-        "id: g3n3t1c4",
-        "title: Genética",
-        "subject: Genética",
-        "lang: pt-BR",
-        "published: 2026-10-01",
-        "draft: true",
-      ]),
+      "artifacts/genetica/index.mdx": artifact(
+        [
+          "id: g3n3t1c4",
+          "title: Genética",
+          "subject: Genética",
+          "lang: pt-BR",
+          "published: 2026-10-01",
+          "draft: true",
+        ],
+        ["## Genes", "", "Texto.", "", "## Alelos", "", "Texto.", "", "## Herança", "", "Texto."],
+      ),
       "artifacts/integrais/index.mdx": artifact(
         [
           "id: 1nt3gr41",
@@ -325,7 +336,7 @@ describe("a repo with published artifacts and drafts, some with questions", () =
 
   describe("the Library and the drafts page", () => {
     function rows(page: Document): string[] {
-      return [...page.querySelectorAll("main > ol > li")].map((row) =>
+      return [...page.querySelectorAll(".library-index > li")].map((row) =>
         [...row.querySelectorAll("*")]
           .filter((element) => element.children.length === 0)
           .map((element) => element.textContent.trim())
@@ -334,7 +345,7 @@ describe("a repo with published artifacts and drafts, some with questions", () =
     }
 
     function links(page: Document): string[] {
-      return [...page.querySelectorAll("main > ol > li a")].map(
+      return [...page.querySelectorAll(".library-index > li a")].map(
         (link) => link.getAttribute("href") ?? "",
       );
     }
@@ -343,16 +354,29 @@ describe("a repo with published artifacts and drafts, some with questions", () =
       return [...page.querySelectorAll("select option")].map((option) => option.textContent);
     }
 
-    it("lists every published artifact in the Library, newest published first and same-day ones by title", async () => {
+    // In progress and To revisit come from the statuses, so the built page holds only their places.
+    function parts(page: Document) {
+      return [...(page.querySelector(".library-desk")?.children ?? [])]
+        .filter((part) => part.localName !== "script")
+        .map((part) => ({
+          part:
+            part.localName === "section"
+              ? part.querySelector("h2")?.textContent
+              : part.className || part.localName,
+          empty: part.childElementCount === 0,
+        }));
+    }
+
+    it("lists every published artifact in the Library, one line each, newest published first and same-day ones by title", async () => {
       const library = await builtPage("");
       expect(rows(library)).toEqual([
-        "Limites Cálculo 14 Oct 2026",
-        "Eigenvalues Linear Algebra 13 Oct 2026",
-        "Ácidos e bases Química 12 Oct 2026",
-        "Bases nitrogenadas Bioquímica 12 Oct 2026",
-        "Limites Cálculo 11 Oct 2026 Public",
-        "Limites Cálculo 10 Oct 2026",
-        "Derivadas Cálculo 30 Aug 2026",
+        "Limites 14 Oct 2026",
+        "Eigenvalues 13 Oct 2026",
+        "Ácidos e bases 12 Oct 2026",
+        "Bases nitrogenadas 12 Oct 2026",
+        "Limites 11 Oct 2026 Public",
+        "Limites 10 Oct 2026",
+        "Derivadas 30 Aug 2026",
       ]);
       expect(links(library)).toEqual([
         "/limites/",
@@ -367,36 +391,45 @@ describe("a repo with published artifacts and drafts, some with questions", () =
 
     it("lists every draft on the drafts page, in the same format and order", async () => {
       const drafts = await builtPage("drafts");
-      expect(rows(drafts)).toEqual([
-        "Integrais Cálculo 15 Oct 2026",
-        "Genética Genética 1 Oct 2026",
-      ]);
+      expect(rows(drafts)).toEqual(["Integrais 15 Oct 2026", "Genética 1 Oct 2026"]);
       expect(links(drafts)).toEqual(["/integrais/", "/genetica/"]);
+    });
+
+    it("holds the places of In progress and To revisit, empty, above the list under its heading", async () => {
+      const inProgress = { part: "library-in-progress", empty: true };
+      const revisit = { part: "library-revisit", empty: true };
+      expect(parts(await builtPage(""))).toEqual([
+        inProgress,
+        revisit,
+        { part: "All artifacts", empty: false },
+      ]);
+      expect(parts(await builtPage("drafts"))).toEqual([
+        inProgress,
+        revisit,
+        { part: "All drafts", empty: false },
+      ]);
     });
 
     it("says Public after the date on a public artifact's row, in English whatever its language, and on no other row", async () => {
       const metaLines = (page: Document) =>
-        [...page.querySelectorAll("main > ol > li > p")].map((line) =>
+        [...page.querySelectorAll(".library-index > li > p")].map((line) =>
           [...line.children].map((item) => item.textContent.trim()),
         );
       const library = await builtPage("");
-      const mark = [...library.querySelectorAll("main > ol > li > p > *")].find(
+      const mark = [...library.querySelectorAll(".library-index > li > p > *")].find(
         (item) => item.textContent.trim() === "Public",
       );
       expect(mark?.closest("[lang]")?.getAttribute("lang")).toBe("en");
       expect(metaLines(library)).toEqual([
-        ["Cálculo", "14 Oct 2026"],
-        ["Linear Algebra", "13 Oct 2026"],
-        ["Química", "12 Oct 2026"],
-        ["Bioquímica", "12 Oct 2026"],
-        ["Cálculo", "11 Oct 2026", "Public"],
-        ["Cálculo", "10 Oct 2026"],
-        ["Cálculo", "30 Aug 2026"],
+        ["14 Oct 2026"],
+        ["13 Oct 2026"],
+        ["12 Oct 2026"],
+        ["12 Oct 2026"],
+        ["11 Oct 2026", "Public"],
+        ["10 Oct 2026"],
+        ["30 Aug 2026"],
       ]);
-      expect(metaLines(await builtPage("drafts"))).toEqual([
-        ["Cálculo", "15 Oct 2026"],
-        ["Genética", "1 Oct 2026"],
-      ]);
+      expect(metaLines(await builtPage("drafts"))).toEqual([["15 Oct 2026"], ["1 Oct 2026"]]);
     });
 
     it("offers All and only the subjects in use as subject filters on a list of seven rows or more, and no filter on a shorter one", async () => {
@@ -782,6 +815,55 @@ describe("a repo with published artifacts and drafts, some with questions", () =
         pt: "Recarregue para entrar",
         en: "Reload to sign in",
       });
+    });
+  });
+
+  describe("the way back from an artifact", () => {
+    async function waysBack(slug: string) {
+      const page = await builtPage(slug);
+      const place = (link: Element) => {
+        if (link.closest("header") !== null) return "running head";
+        if (link.closest("dialog") !== null) return "contents sheet";
+        if (link.closest("nav") !== null) return "contents rail";
+        if (link.closest(".page-close") !== null) return "end of the page";
+        return "elsewhere";
+      };
+      const text = (link: Element, lang: "en" | "pt") =>
+        inLanguage(link, lang).copy?.textContent.replace(/\s+/g, " ").trim();
+      return [...page.querySelectorAll("a[href='/'], a[href='/drafts/']")]
+        .filter((link) => link.closest("[data-notice]") === null)
+        .map((link) => ({
+          place: place(link),
+          href: link.getAttribute("href"),
+          en: text(link, "en"),
+          pt: text(link, "pt"),
+        }));
+    }
+
+    const toLibrary = { href: "/", en: "Library", pt: "Biblioteca" };
+    const toDrafts = { href: "/drafts/", en: "Drafts", pt: "Rascunhos" };
+
+    it("leads where the running head's back link does, from the contents sheet, the rail's contents and the end of the page", async () => {
+      const everywhere = (to: typeof toLibrary) =>
+        ["running head", "contents rail", "end of the page", "contents sheet"].map((place) => ({
+          place,
+          ...to,
+        }));
+      expect(await waysBack("eigenvalues"), "with contents and questions").toEqual(
+        everywhere(toLibrary),
+      );
+      expect(await waysBack("genetica"), "a draft with contents").toEqual(everywhere(toDrafts));
+    });
+
+    it("ends an artifact without contents at the end of the page, questions or none", async () => {
+      const top = { place: "running head", ...toLibrary };
+      const end = { place: "end of the page", ...toLibrary };
+      expect(await waysBack("derivadas"), "with questions").toEqual([top, end]);
+      expect(await waysBack("bases-nitrogenadas"), "without questions").toEqual([top, end]);
+      expect(await waysBack("integrais"), "a draft").toEqual([
+        { place: "running head", ...toDrafts },
+        { place: "end of the page", ...toDrafts },
+      ]);
     });
   });
 

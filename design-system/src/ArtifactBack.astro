@@ -1,0 +1,16 @@
+---
+import Bilingual from "./Bilingual.astro";
+
+interface Props {
+  draft: boolean;
+}
+
+const { draft } = Astro.props;
+---
+
+<a class="artifact-back" href={draft ? "/drafts/" : "/"}>
+  <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+    <path d="M16 10H4m5-5-5 5 5 5"></path>
+  </svg>
+  {draft ? <Bilingual en="Drafts" pt="Rascunhos" /> : <Bilingual en="Library" pt="Biblioteca" />}
+</a>

@@ -254,24 +254,46 @@ const finishedOrbits = {
 
 const unanswered = { marks: {}, progress: { answered: 0, total: 4 }, score: 0, finished: false };
 
+const nearlyDone = {
+  marks: { capital: "right" as const, river: "wrong" as const },
+  progress: { answered: 2, total: 3 },
+  score: 1,
+  finished: false,
+};
+
+// The rows LibraryLayout writes for every artifact; the second is public.
 function mountLibraryRows() {
   const template = document.createElement("template");
   template.innerHTML = `
-    <ol class="library-list">
-      <li class="library-row" data-artifact-id="orbits01"><a class="library-title" href="/orbits/">Orbits</a></li>
-      <li class="library-row" data-artifact-id="newton02"><a class="library-title" href="/newton/">Newton</a></li>
-      <li class="library-row" data-artifact-id="krebs003"><a class="library-title" href="/krebs/">Krebs</a></li>
+    <div class="library-in-progress"></div>
+    <ol class="library-index">
+      <li class="library-index-row" data-artifact-id="orbits01" data-subject="Física" data-subject-lang="pt-BR"><a class="library-index-title" href="/orbits/" lang="pt-BR">Órbitas</a><p class="library-index-meta"><time datetime="2026-10-14">14 Oct 2026</time></p></li>
+      <li class="library-index-row" data-artifact-id="newton02" data-subject="Physics" data-subject-lang="en"><a class="library-index-title" href="/newton/" lang="en">Newton</a><p class="library-index-meta"><time datetime="2026-10-13">13 Oct 2026</time><strong class="library-public">Public</strong></p></li>
+      <li class="library-index-row" data-artifact-id="krebs003" data-subject="Physics" data-subject-lang="en"><a class="library-index-title" href="/krebs/" lang="en">Krebs</a><p class="library-index-meta"><time datetime="2026-10-12">12 Oct 2026</time></p></li>
     </ol>`;
   document.body.append(template.content);
 }
 
 const rowStatuses = () =>
-  [...document.querySelectorAll<HTMLElement>(".library-row")].map((row) => [
+  [...document.querySelectorAll<HTMLElement>(".library-index-row")].map((row) => [
     row.dataset.artifactId,
-    row.querySelector(".library-status")?.textContent,
+    row.querySelector(".library-index-status")?.textContent,
   ]);
 
-test("each row shows its latest attempt's status: finished, in progress, or nothing before the first answer", async () => {
+const inProgressRows = () =>
+  [...document.querySelectorAll(".library-in-progress li")].map((row) => ({
+    heading: row.closest("section")?.querySelector("h2")?.textContent,
+    title: row.querySelector("a")?.textContent,
+    href: row.querySelector("a")?.getAttribute("href"),
+    lang: row.querySelector("a")?.getAttribute("lang"),
+    meta: [...(row.querySelector(".library-meta")?.children ?? [])].map((item) => [
+      item.textContent,
+      item.getAttribute("lang"),
+    ]),
+    status: row.querySelector(".library-status")?.textContent,
+  }));
+
+test("each row shows its latest attempt's status: finished, how many are answered, or nothing before the first answer", async () => {
   const transport = memoryLibraryTransport({
     buildId,
     summaries: { orbits01: finishedOrbits, newton02: inProgress, krebs003: unanswered },
@@ -284,35 +306,140 @@ test("each row shows its latest attempt's status: finished, in progress, or noth
   await vi.waitFor(() => {
     expect(rowStatuses()).toEqual([
       ["orbits01", "Finished"],
-      ["newton02", "In progress · 1 of 3 answered"],
+      ["newton02", "1 of 3"],
       ["krebs003", undefined],
     ]);
   });
 });
 
-test("a row's status goes when a load reports no answers in its latest attempt", async () => {
+test("In progress lists every artifact whose latest attempt is under way, in the list's order, with its subject, date and status", async () => {
+  const transport = memoryLibraryTransport({
+    buildId,
+    summaries: { krebs003: nearlyDone, orbits01: inProgress, newton02: finishedOrbits },
+  });
+  const statuses = startLibraryStatuses({ buildId, transport });
+  mountLibraryRows();
+
+  showRowStatuses(statuses);
+
+  await vi.waitFor(() => {
+    expect(inProgressRows()).toEqual([
+      {
+        heading: "In progress",
+        title: "Órbitas",
+        href: "/orbits/",
+        lang: "pt-BR",
+        meta: [
+          ["Física", "pt-BR"],
+          ["14 Oct 2026", null],
+        ],
+        status: "In progress · 1 of 3 answered",
+      },
+      {
+        heading: "In progress",
+        title: "Krebs",
+        href: "/krebs/",
+        lang: "en",
+        meta: [
+          ["Physics", "en"],
+          ["12 Oct 2026", null],
+        ],
+        status: "In progress · 2 of 3 answered",
+      },
+    ]);
+  });
+});
+
+test("a public artifact in progress says Public after its date there too", async () => {
+  const transport = memoryLibraryTransport({ buildId, summaries: { newton02: inProgress } });
+  const statuses = startLibraryStatuses({ buildId, transport });
+  mountLibraryRows();
+
+  showRowStatuses(statuses);
+
+  await vi.waitFor(() => {
+    expect(inProgressRows().map(({ meta }) => meta)).toEqual([
+      [
+        ["Physics", "en"],
+        ["13 Oct 2026", null],
+        ["Public", null],
+      ],
+    ]);
+  });
+});
+
+test.each([
+  {
+    nothing: "every attempt is finished or unanswered",
+    summaries: { orbits01: finishedOrbits, krebs003: unanswered },
+  },
+  { nothing: "no artifact has an attempt", summaries: {} },
+])("In progress isn't there when $nothing", async ({ summaries }) => {
+  const statuses = startLibraryStatuses({
+    buildId,
+    transport: memoryLibraryTransport({ buildId, summaries }),
+  });
+  mountLibraryRows();
+
+  showRowStatuses(statuses);
+
+  await loaded(statuses);
+  expect(document.querySelector(".library-in-progress")?.childNodes).toHaveLength(0);
+});
+
+test("a row's status and its place in progress go when a load reports no answers in its latest attempt", async () => {
   const transport = libraryTransport();
   const statuses = startLibraryStatuses({ buildId, transport });
   mountLibraryRows();
   showRowStatuses(statuses);
   await vi.waitFor(() => {
-    expect(rowStatuses()[0]).toEqual(["orbits01", "In progress · 1 of 3 answered"]);
+    expect(rowStatuses()[0]).toEqual(["orbits01", "1 of 3"]);
   });
+  expect(inProgressRows()).toHaveLength(1);
   transport.summaries.orbits01 = unanswered;
 
   document.dispatchEvent(new Event("visibilitychange"));
 
   await vi.waitFor(() => {
-    expect(document.querySelector(".library-status")).toBeNull();
+    expect(document.querySelector(".library-index-status")).toBeNull();
   });
+  expect(document.querySelector(".library-in-progress")?.childNodes).toHaveLength(0);
 });
+
+test.each(["load fails", "signed out"] as const)(
+  "a reload that comes back %s leaves the statuses and In progress as they were",
+  async (outcome) => {
+    const transport = libraryTransport();
+    const statuses = startLibraryStatuses({ buildId, transport });
+    mountLibraryRows();
+    showRowStatuses(statuses);
+    await loaded(statuses);
+    const shown = pageMarkup();
+    transport.summaries.orbits01 = finishedOrbits;
+    transport.forced.add(outcome);
+    const reloaded = new Promise<void>((resolve) => {
+      const stop = statuses.subscribe(() => {
+        stop();
+        resolve();
+      });
+    });
+
+    document.dispatchEvent(new Event("visibilitychange"));
+
+    await reloaded;
+    expect(pageMarkup()).toBe(shown);
+  },
+);
 
 const keptStatuses = { orbits01: finishedOrbits, newton02: inProgress, krebs003: unanswered };
 
-const rowsFromKeptStatuses =
-  '<li class="library-row" data-artifact-id="orbits01"><a class="library-title" href="/orbits/">Orbits</a><p class="library-status">Finished</p></li>' +
-  '<li class="library-row" data-artifact-id="newton02"><a class="library-title" href="/newton/">Newton</a><p class="library-status">In progress · 1 of 3 answered</p></li>' +
-  '<li class="library-row" data-artifact-id="krebs003"><a class="library-title" href="/krebs/">Krebs</a></li>';
+const pageFromKeptStatuses =
+  '<div class="library-in-progress"><section class="library-part"><h2 class="library-label">In progress</h2><ol class="library-list">' +
+  '<li class="library-row" data-artifact-id="newton02" data-subject="Physics"><a class="library-title" href="/newton/" lang="en">Newton</a><p class="library-meta"><span lang="en">Physics</span><time datetime="2026-10-13">13 Oct 2026</time><strong class="library-public">Public</strong></p><p class="library-status">In progress · 1 of 3 answered</p></li>' +
+  "</ol></section></div>" +
+  '<li class="library-index-row" data-artifact-id="orbits01" data-subject="Física" data-subject-lang="pt-BR"><a class="library-index-title" href="/orbits/" lang="pt-BR">Órbitas</a><p class="library-index-meta"><span class="library-index-status">Finished</span><time datetime="2026-10-14">14 Oct 2026</time></p></li>' +
+  '<li class="library-index-row" data-artifact-id="newton02" data-subject="Physics" data-subject-lang="en"><a class="library-index-title" href="/newton/" lang="en">Newton</a><p class="library-index-meta"><span class="library-index-status">1 of 3</span><time datetime="2026-10-13">13 Oct 2026</time><strong class="library-public">Public</strong></p></li>' +
+  '<li class="library-index-row" data-artifact-id="krebs003" data-subject="Physics" data-subject-lang="en"><a class="library-index-title" href="/krebs/" lang="en">Krebs</a><p class="library-index-meta"><time datetime="2026-10-12">12 Oct 2026</time></p></li>';
 
 function openLibraryBeforeLoad(summaries: Record<string, Summary>) {
   const transport = memoryLibraryTransport({ buildId, summaries });
@@ -336,61 +463,61 @@ function paintedFromKeptCopy(kept: string | null) {
   script.dataset.keptSummariesKey = keptSummariesKey;
   script.textContent = paintFromKeptCopy;
   document.body.append(script);
-  return document.querySelector(".library-list");
 }
 
-const rowsMarkup = () =>
-  [...document.querySelectorAll(".library-row")].map((row) => row.outerHTML).join("");
+const pageMarkup = () =>
+  (document.querySelector(".library-in-progress")?.outerHTML ?? "") +
+  [...document.querySelectorAll(".library-index-row")].map((row) => row.outerHTML).join("");
 
-const statusNodes = () =>
-  [...document.querySelectorAll(".library-status")].flatMap((status) => [
-    status,
-    status.firstChild,
-  ]);
+const paintedNodes = () =>
+  [...document.querySelectorAll(".library-index-status, .library-in-progress li")].flatMap(
+    (painted) => [painted, painted.firstChild],
+  );
 
-test("this device's copy paints the rows' statuses before the load, and a load that agrees leaves them as they are", async () => {
+test("this device's copy paints the statuses and In progress before the load, and a load that agrees leaves them as they are", async () => {
   const { statuses, release } = openLibraryBeforeLoad(keptStatuses);
 
   paintedFromKeptCopy(JSON.stringify(keptStatuses));
-  const painted = statusNodes();
+  const painted = paintedNodes();
 
-  expect(rowsMarkup()).toBe(rowsFromKeptStatuses);
+  expect(pageMarkup()).toBe(pageFromKeptStatuses);
   showRowStatuses(statuses);
   release();
   await loaded(statuses);
-  expect(rowsMarkup()).toBe(rowsFromKeptStatuses);
-  const shown = statusNodes();
+  expect(pageMarkup()).toBe(pageFromKeptStatuses);
+  const shown = paintedNodes();
   expect(shown).toHaveLength(painted.length);
   expect(shown.every((node, index) => node === painted[index])).toBe(true);
 });
 
-test("the store paints the same rows from the same statuses", async () => {
+test("the store paints the same page from the same statuses", async () => {
   const { statuses, release } = openLibraryBeforeLoad(keptStatuses);
 
   showRowStatuses(statuses);
   release();
 
   await loaded(statuses);
-  expect(rowsMarkup()).toBe(rowsFromKeptStatuses);
+  expect(pageMarkup()).toBe(pageFromKeptStatuses);
 });
 
-test("a load that differs from this device's copy corrects the painted statuses", async () => {
+test("a load that differs from this device's copy corrects the painted statuses and In progress", async () => {
   const { statuses, release } = openLibraryBeforeLoad({
     orbits01: inProgress,
-    krebs003: inProgress,
+    krebs003: finishedOrbits,
   });
   paintedFromKeptCopy(JSON.stringify(keptStatuses));
-  expect(rowsMarkup()).toBe(rowsFromKeptStatuses);
+  expect(pageMarkup()).toBe(pageFromKeptStatuses);
 
   showRowStatuses(statuses);
   release();
 
   await loaded(statuses);
   expect(rowStatuses()).toEqual([
-    ["orbits01", "In progress · 1 of 3 answered"],
+    ["orbits01", "1 of 3"],
     ["newton02", undefined],
-    ["krebs003", "In progress · 1 of 3 answered"],
+    ["krebs003", "Finished"],
   ]);
+  expect(inProgressRows().map(({ title }) => title)).toEqual(["Órbitas"]);
 });
 
 test.each([
@@ -406,9 +533,10 @@ test.each([
 
   paintedFromKeptCopy(kept);
 
-  expect(document.querySelector(".library-status")).toBeNull();
+  expect(document.querySelector(".library-index-status")).toBeNull();
+  expect(document.querySelector(".library-in-progress")?.childNodes).toHaveLength(0);
   showRowStatuses(statuses);
   release();
   await loaded(statuses);
-  expect(rowsMarkup()).toBe(rowsFromKeptStatuses);
+  expect(pageMarkup()).toBe(pageFromKeptStatuses);
 });

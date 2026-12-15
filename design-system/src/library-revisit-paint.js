@@ -38,9 +38,9 @@
     );
   const groups = listed.flatMap(({ artifactId, questions }) => {
     const row = document.querySelector(
-      `.library-row[data-artifact-id="${CSS.escape(artifactId)}"]`,
+      `.library-index-row[data-artifact-id="${CSS.escape(artifactId)}"]`,
     );
-    const title = row?.querySelector(":scope > .library-title");
+    const title = row?.querySelector(":scope > .library-index-title");
     const summary = Object.hasOwn(kept, artifactId) ? kept[artifactId] : undefined;
     const wrong = questions.filter(({ id }) => summary?.marks?.[id] === "wrong");
     if (!(row instanceof HTMLElement) || !(title instanceof HTMLAnchorElement)) return [];
@@ -80,13 +80,9 @@
       ?.append(
         element(
           "section",
-          { class: "page-close" },
-          element(
-            "div",
-            {},
-            element("h2", { class: "page-close-heading" }, "To revisit"),
-            ...groups,
-          ),
+          { class: "library-part" },
+          element("h2", { class: "library-label" }, "To revisit"),
+          ...groups,
         ),
       );
   }
