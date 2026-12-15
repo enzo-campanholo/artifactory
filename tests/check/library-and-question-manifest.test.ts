@@ -225,11 +225,11 @@ describe("a repo with published artifacts and drafts, some with questions", () =
           "",
           "</SingleChoice>",
           "",
-          "## The characteristic polynomial",
+          "## The characteristic polynomial $p(\\lambda) = \\lambda^2$",
           "",
           "Its roots are the eigenvalues.",
           "",
-          "## Diagonalization",
+          "## [Diagonalization](#special-matrices)",
           "",
           "A basis of eigenvectors diagonalizes the matrix.",
         ],
@@ -865,6 +865,45 @@ describe("a repo with published artifacts and drafts, some with questions", () =
       expect(await waysBack("integrais"), "a draft").toEqual([
         { place: "running head", ...toDrafts },
       ]);
+    });
+
+    it("places the folded contents between the lede and the first section", async () => {
+      const page = await builtPage("eigenvalues");
+      const main = page.querySelector("main#artifact-text");
+      const children = [...(main?.children ?? [])];
+      const ledeIndex = children.findIndex((child) => child.id === "q-spring-frequency");
+      const foldIndex = children.findIndex((child) => child.classList.contains("artifact-fold"));
+      const firstHeadingIndex = children.findIndex(
+        (child) => child.localName === "h2" && child.id === "special-matrices",
+      );
+      expect(ledeIndex).toBeGreaterThanOrEqual(0);
+      expect(foldIndex).toBeGreaterThan(ledeIndex);
+      expect(firstHeadingIndex).toBeGreaterThan(foldIndex);
+    });
+
+    it("gives a math heading's contents link a plain-text aria-label", async () => {
+      const page = await builtPage("eigenvalues");
+      const mathLinks = [
+        ...page.querySelectorAll('.artifact-section-link[href*="characteristic"]'),
+      ];
+      expect(mathLinks.length).toBeGreaterThan(0);
+      for (const link of mathLinks) {
+        expect(link.getAttribute("aria-label")).toBe("2 The characteristic polynomial p(λ)=λ²");
+      }
+    });
+
+    it("strips links inside a section heading from its contents title", async () => {
+      const page = await builtPage("eigenvalues");
+      const linkedHeadingLinks = [
+        ...page.querySelectorAll('.artifact-section-link[href="#diagonalization"]'),
+      ];
+      expect(linkedHeadingLinks.length).toBeGreaterThan(0);
+      for (const link of linkedHeadingLinks) {
+        expect(link.querySelector(".artifact-section-title a")).toBeNull();
+        expect(link.querySelector(".artifact-section-title")?.textContent.trim()).toBe(
+          "Diagonalization",
+        );
+      }
     });
   });
 

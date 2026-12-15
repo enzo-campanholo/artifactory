@@ -149,6 +149,14 @@ const links = {
   "artifacts/derivadas/index.mdx": artifact(fields("d3r1v4d4", "Derivadas", "Cálculo"), [
     "A derivada de $x^2$ é $2x$.",
   ]),
+  "artifacts/vetores/index.mdx": artifact(fields("v3t0r3s1", "Vetores", "Cálculo"), [
+    'import Figure from "@artifactory/design-system/figure";',
+    'import marcador from "./marcador.svg?raw";',
+    "",
+    '<Figure src={marcador} alt="Um marcador com xlink." />',
+  ]),
+  "artifacts/vetores/marcador.svg":
+    '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 20 20"><use xmlns:xlink="http://www.w3.org/1999/xlink" href="#alvo-inexistente" /></svg>\n',
 };
 
 const questionIds = {
@@ -555,6 +563,12 @@ describe("a repo whose artifacts break math, code, diagram, link, question ID, s
     ]);
   });
 
+  it("checks href on tags that also carry colon-prefixed attributes such as xmlns:xlink", () => {
+    expect(linesFor(run, ["vetores"])).toEqual([
+      "artifacts/vetores/index.mdx:1:1 error link: the link `#alvo-inexistente` leads to no element with ID `alvo-inexistente` on this page (artifact skill: Links)",
+    ]);
+  });
+
   it("fails at the second question with an ID already used in the artifact", () => {
     expect(linesFor(run, ["regras-de-derivacao"])).toContain(
       "artifacts/regras-de-derivacao/index.mdx:22:17 error question-id: the question ID `regra-da-potencia` is already used at line 13; give each question in an artifact its own ID (artifact skill: Components)",
@@ -628,7 +642,7 @@ describe("a repo whose artifacts break math, code, diagram, link, question ID, s
   });
 
   it("reports every failure in one run, and nothing else", () => {
-    expect(run.summary[0]).toBe("pnpm check: 66 failures");
+    expect(run.summary[0]).toBe("pnpm check: 67 failures");
   });
 });
 

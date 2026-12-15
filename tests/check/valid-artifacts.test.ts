@@ -51,7 +51,7 @@ const mathAndCode = {
       "\\text{área} = \\pi r^2",
       "$$",
       "",
-      "O conjunto $\\mathcal{S}$ dos estados.",
+      "O conjunto $\\mathcal{S}$ dos estados e <math><mi>&lt;</mi></math>.",
       "",
       "```python",
       "def area(r):",
@@ -126,6 +126,13 @@ const mathAndCode = {
       "published: 2026-10-15",
     ],
     [
+      'import Figure from "@artifactory/design-system/figure";',
+      'import ponto from "./ponto.svg?raw";',
+      "",
+      '<Figure src={ponto} alt="A point with an xlink namespace." />',
+      "",
+      "See [the point](#grafo-xlink).",
+      "",
       "| t (s) | x (m) |",
       "| ----- | ----- |",
       "|     0 |     2 |",
@@ -135,6 +142,8 @@ const mathAndCode = {
       "|       3 |",
     ],
   ),
+  "artifacts/uniform-motion/ponto.svg":
+    '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" id="grafo-xlink" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8" /></svg>\n',
 };
 
 const threeStepChain = "início -> meio -> fim\n";
@@ -2090,16 +2099,17 @@ describe("a repo of valid artifacts, one renamed twice and back, and two just sc
       const coreFont = await readFile(join(assets, fileOf(coreFace ?? "")));
       expect(siteFont.byteLength).toBeLessThan(coreFont.byteLength);
 
+      expect(mathPage).toContain("<mi>&lt;</mi>");
       const siteRange = rangeOf(siteFace ?? "");
       const siteChars = woff2CodePoints(siteFont);
       // Expected coverage from independent spec sources:
-      // - built formulas (`v_{média} = Δs/Δt`, `área = πr²`, `𝒮`) and math-auto italic letters;
+      // - built formulas (`v_{média} = Δs/Δt`, `área = πr²`, `𝒮`, `<mi>&lt;</mi>`) and math-auto italic letters;
       // - space (U+0020) and every Latin and Greek FreeType autohinter reference letter;
       // - OpenType MATH variant operators and W3C MathML Core `stretchy` operators (including
       //   ones STIX Two Math gives a glyph for without MATH variants, both inside and outside the
       //   static core).
       const expectedInCut = [
-        ...Array.from("𝑣𝑠𝑡𝑟𝜋Δéá𝒮2="),
+        ...Array.from("𝑣𝑠𝑡𝑟𝜋Δéá𝒮2=<"),
         ...Array.from(" CEHLOQSTUZbcdefghijknopqrsuvxyz"),
         ...Array.from("ΒΓΔΕΖΘΞΟΩαβγδεζηθιλμξοπρστφχψω"),
         ...Array.from("∑∫⨁⟦⏞"),
