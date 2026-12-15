@@ -1,5 +1,6 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { applyReplacements, scanHtml, type Replacement } from "@artifactory/design-system/html-reader";
 import type { BuiltArtifact, BuiltPage } from "./built-output.ts";
 import type { Failure } from "./check-failure.ts";
 
@@ -7,25 +8,43 @@ import type { Failure } from "./check-failure.ts";
 // from the device. Astro writes each script where it's declared, in `<body>`, and Chrome paints the
 // parsed page before running them, while `blocking="render"` holds the first paint only for a
 // script in `<head>`. On a cold cache the first paint waits for the scripts' network.
-const moduleScript = /<script type="module"[^>]*>[\s\S]*?<\/script>/g;
-const anyModuleScript = /<script\b[^>]*\stype=["']?module\b/i;
-
 type Held = { html: string } | { problem: string };
 
-function held(html: string): Held {
-  const headEnd = html.indexOf("</head>");
-  if (headEnd === -1) return { problem: "no `</head>` to move the artifact page's scripts into" };
-  const afterHead = html.slice(headEnd);
-  const scripts = afterHead.match(moduleScript) ?? [];
-  if (scripts.length === 0) return { problem: 'no `<script type="module">` after `</head>`' };
-  const left = afterHead.replace(moduleScript, "");
-  if (anyModuleScript.test(left)) {
-    return { problem: "a module script after `</head>` that the move into `<head>` doesn't match" };
+const modulePrefix = '<script type="module"';
+
+function withRenderBlocking(html: string, start: number, tagEnd: number, end: number): string {
+  const script = html.slice(start, end + 1);
+  if (script.startsWith(modulePrefix)) {
+    return `${modulePrefix} blocking="render"${script.slice(modulePrefix.length)}`;
   }
-  const blocking = scripts.map((script) =>
-    script.replace('<script type="module"', '<script type="module" blocking="render"'),
+  const insertAt = tagEnd - start;
+  return `${script.slice(0, insertAt)} blocking="render"${script.slice(insertAt)}`;
+}
+
+function held(html: string): Held {
+  const tokens = scanHtml(html);
+  const headClose = tokens.find((token) => token.kind === "close" && token.name === "head");
+  if (headClose === undefined) {
+    return { problem: "no `</head>` to move the artifact page's scripts into" };
+  }
+  const scripts = tokens.filter(
+    (token) =>
+      token.kind === "raw" &&
+      token.name === "script" &&
+      token.start > headClose.end &&
+      token.attributes.get("type")?.toLowerCase() === "module",
   );
-  return { html: html.slice(0, headEnd) + blocking.join("") + left };
+  if (scripts.length === 0) return { problem: 'no `<script type="module">` after `</head>`' };
+  const blocking = scripts.map((script) =>
+    script.attributes.has("blocking")
+      ? html.slice(script.start, script.end + 1)
+      : withRenderBlocking(html, script.start, script.tagEnd, script.end),
+  );
+  const edits: Replacement[] = [
+    { start: headClose.start, end: headClose.start, text: blocking.join("") },
+    ...scripts.map((script) => ({ start: script.start, end: script.end + 1, text: "" })),
+  ];
+  return { html: applyReplacements(html, edits) };
 }
 
 function failure(file: string, problem: string): Failure {
