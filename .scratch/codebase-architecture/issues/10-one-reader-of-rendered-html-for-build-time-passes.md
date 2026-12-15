@@ -1,6 +1,6 @@
 # 10: One reader of rendered HTML for build-time passes
 
-Status: ready-for-agent
+Status: claimed
 Blocked by: None
 
 Source: [the 2026-12-14 survey](../spec.md), deepening candidate 4 (Worth exploring), reopened now that the math-font pass (`src/math-font.ts`, [performance ticket 02](../../performance-pass/issues/02-cut-the-math-font-to-the-site-s-formulas.md)) just landed and added another hand-written regex HTML reader. This ticket is the design conversation for the owner to pick an option. Once they have, this ticket gets its checklist and moves to `ready-for-agent`.
