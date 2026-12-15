@@ -116,7 +116,7 @@ The continuation's fixes:
 - [x] Immutable `Cache-Control` on `/_astro/*`, `X-Robots-Tag: noindex` kept.
 - [x] Built site parsed once in the build; no O(N²) spread in the Worker.
 - [x] Nothing slower than `c6bf21d` on any page or profile (15 interleaved runs).
-- [ ] Full `scripts/heavy pnpm check` on the final HEAD with `applicability: current`.
+- [x] Full `scripts/heavy pnpm check` on the final HEAD with `applicability: current`.
 
 ## Comments
 
@@ -252,4 +252,4 @@ Owner: the continuation implementation session; no delegated agents. Where: `t3/
 
 **Breaches fixed:** the unthrottled artifact slowdown came from `a29cfa2`'s paint model (fixed by `996091d`) and the STIX Two Math split's two faces in one family (fixed by `52a8fcc`); the mobile CLS from the same paint model; 404 mobile TTI is noise (197.3 → 198.6 ms, p = 0.31, 15 runs).
 
-Next: the full check on the final HEAD, then this ticket is ready for review. Before any merge, `LibraryLayout.astro` rebases onto the Library branch, which merges first.
+Full `scripts/heavy pnpm check`: 0 failures, `applicability: current`. The ticket stays `claimed` for review. Before any merge, `LibraryLayout.astro` rebases onto the Library branch, which merges first.
