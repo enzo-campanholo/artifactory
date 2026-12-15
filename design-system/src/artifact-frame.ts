@@ -21,6 +21,7 @@ class ArtifactFrame extends HTMLElement {
 
   connectedCallback() {
     this.#followNotices();
+    this.#fitSize();
     this.#markCurrentSection();
     this.#showBarOnScrollUp();
     this.#closeSheetWhenWide();
@@ -32,6 +33,29 @@ class ArtifactFrame extends HTMLElement {
     matchMedia(wide).addEventListener("change", ({ matches }) => {
       if (matches) sheet.close();
     });
+  }
+
+  // Where the running head can't hold the whole size, the frame's CSS shows only its last line, the
+  // questions; the size then takes that line's width, so the eye stays centred between what the
+  // size shows and the back link.
+  #fitSize() {
+    const size = this.querySelector<HTMLElement>(".artifact-size[data-clips]");
+    const head = size?.parentElement;
+    if (size === null || head === null || head === undefined) return;
+    const fit = () => {
+      size.style.removeProperty("--artifact-size-shown");
+      // The size holds its text in each language, and only the page's shows.
+      const text = [...size.children].find((part) => part.getClientRects().length > 0);
+      if (text === undefined) return;
+      const range = document.createRange();
+      range.selectNodeContents(text);
+      const lines = [...range.getClientRects()];
+      const last = lines.at(-1);
+      if (last === undefined || lines.every(({ top }) => Math.abs(top - last.top) < 1)) return;
+      size.style.setProperty("--artifact-size-shown", `${String(Math.ceil(last.width))}px`);
+    };
+    new ResizeObserver(fit).observe(head);
+    void document.fonts.ready.then(fit);
   }
 
   #followNotices() {

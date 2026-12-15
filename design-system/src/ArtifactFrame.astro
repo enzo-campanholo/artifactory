@@ -58,8 +58,9 @@ const size = [
   ...(headed.length > 0 ? [sectionCount] : []),
   ...(hasQuestions ? [questionCount] : []),
 ];
-// The size may break only after a " · ", so where the running head can't hold all of it, the
-// count before goes onto a line `.artifact-size` clips.
+// The size may break only after a " · ". With the folded contents, which give the sections, where
+// the running head can't hold all of it, the count before goes onto a line `.artifact-size` clips.
+const clipsSections = hasContents && hasQuestions;
 const sizeLine = (parts: string[]) =>
   parts.map((part) => part.replaceAll(" ", "\u00a0")).join("\u00a0· ");
 // `published` is midnight UTC, so formatting it in any other time zone can show the day before.
@@ -99,7 +100,7 @@ const unansweredResume = {
       </p>
       <ThemeEye />
       {size.length > 0 && (
-        <p class="artifact-size">
+        <p class="artifact-size" data-clips={clipsSections ? "" : undefined}>
           <Bilingual
             en={sizeLine(size.map(({ en }) => en))}
             pt={sizeLine(size.map(({ pt }) => pt))}
@@ -427,12 +428,19 @@ const unansweredResume = {
       }
     }
 
-    /* The running head keeps one line: where it is too narrow for the whole size, as at 320 px,
-       the size wraps after its " · ", shows its last line, the questions, and clips the sections,
-       which the folded contents under it give. Screen readers and print still have all of it. Its
-       flex base of 0 grows to the whole size, so it gives way before the running head wraps,
-       which happens only where even the questions can't stand beside the back link and the eye. */
     .artifact-size {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* With the folded contents under it, which give the sections, the running head keeps one line:
+       where it is too narrow for the whole size, as at 320 px, the size wraps after its " · ",
+       shows its last line, the questions, and clips the sections. Screen readers and print still
+       have all of it. Its flex base of 0 grows to the whole size, so it gives way before the
+       running head wraps, which happens only where even the questions can't stand beside the back
+       link and the eye. The frame's script sets `--artifact-size-shown` to the width of the line it
+       shows, so the eye stays centred between that line and the back link. Without the folded
+       contents, the whole size wraps under the back link and the eye where it doesn't fit. */
+    .artifact-size[data-clips] {
       display: flex;
       flex: 1 0 0;
       flex-direction: column;
@@ -440,8 +448,12 @@ const unansweredResume = {
       block-size: 1lh;
       max-inline-size: max-content;
       overflow: clip;
-      font-variant-numeric: tabular-nums;
       text-align: end;
+
+      @media screen {
+        min-inline-size: var(--artifact-size-shown, auto);
+        max-inline-size: var(--artifact-size-shown, max-content);
+      }
     }
 
     .artifact-ident {
