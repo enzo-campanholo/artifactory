@@ -9,4 +9,10 @@ export default defineConfig({
   output: "static",
   prerenderConflictBehavior: "error",
   integrations: [builtOutput(), richContent(), mdx(), catalog(), stageBuilds()],
+  vite: {
+    build: {
+      // Vite's 4 KB default base64-inlines unused cyrillic-ext WOFF2 subsets into render-blocking CSS.
+      assetsInlineLimit: 0,
+    },
+  },
 });

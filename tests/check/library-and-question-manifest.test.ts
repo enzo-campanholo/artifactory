@@ -907,10 +907,18 @@ describe("a repo with published artifacts and drafts, some with questions", () =
   });
 
   describe("the fonts of a page's first screen", () => {
-    const pages = ["index.html", "drafts/index.html", "derivadas/index.html", "404.html"];
+    const expectedPreloads: [page: string, fonts: string[]][] = [
+      ["index.html", ["/_astro/archivo-latin-wdth-normal"]],
+      ["drafts/index.html", ["/_astro/archivo-latin-wdth-normal"]],
+      [
+        "derivadas/index.html",
+        ["/_astro/archivo-latin-wdth-normal", "/_astro/stix-two-text-latin-wght-normal"],
+      ],
+      ["404.html", []],
+    ];
 
-    it("are preloaded in the head of the Library, the drafts page, an artifact and the 404, as the files its stylesheets name", async () => {
-      for (const page of pages) {
+    it("are preloaded only where used, as the files each page's stylesheets name", async () => {
+      for (const [page, expected] of expectedPreloads) {
         const html = await readFile(join(repo.root, "dist", page), "utf8");
         const { head } = new new Window().DOMParser().parseFromString(
           html,
@@ -921,7 +929,7 @@ describe("a repo with published artifacts and drafts, some with questions", () =
         expect(
           hrefs.map((href) => href.replace(/\.[\w-]+\.woff2$/, "")),
           page,
-        ).toEqual(["/_astro/archivo-latin-wdth-normal", "/_astro/stix-two-text-latin-wght-normal"]);
+        ).toEqual(expected);
         for (const link of preloads) {
           expect(link.getAttribute("as"), page).toBe("font");
           expect(link.getAttribute("type"), page).toBe("font/woff2");

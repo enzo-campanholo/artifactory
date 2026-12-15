@@ -1,7 +1,4 @@
 @import "@fontsource-variable/archivo/wdth.css";
-@import "@fontsource-variable/stix-two-text/wght.css";
-@import "@fontsource-variable/stix-two-text/wght-italic.css";
-@import "@fontsource-variable/recursive/mono.css";
 
 @layer tokens {
   :root {

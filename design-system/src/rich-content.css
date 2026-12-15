@@ -1,3 +1,6 @@
+@import "@fontsource-variable/stix-two-text/wght.css";
+@import "@fontsource-variable/stix-two-text/wght-italic.css";
+@import "@fontsource-variable/recursive/mono.css";
 @import "./math.css";
 
 @layer base {
