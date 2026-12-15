@@ -1,8 +1,9 @@
 @import "temml/dist/Temml-Local.css" layer(temml);
 
-/* STIX Two Math comes in two files so that standard formulas download only a ~124 KB core and rare
-   symbols the full font, without losing a glyph. The core keeps every glyph, stretchy variant and
-   MATH value of its range, built from @fontsource/stix-two-math with fontTools 4.63:
+/* STIX Two Math comes in a core, its math alphabets and the full font, so that standard formulas
+   download only a ~124 KB core and rare symbols the rest, without losing a glyph. The core keeps
+   every glyph, stretchy variant and MATH value of its range, built from @fontsource/stix-two-math
+   with fontTools 4.63:
    `pyftsubset stix-two-math-latin-400-normal.woff2 --unicodes=<the range below>
    --layout-features='*' --flavor=woff2`.
 
@@ -23,8 +24,65 @@
     U+1D400-1D467, U+1D6A8-1D71B, U+1D7CE-1D7D7;
 }
 
-/* The rest of the font, limited to what the core leaves out so that no formula downloads it for a
-   character the core has. */
+/* The math alphabets the core leaves out (script, fraktur, double-struck, sans-serif, monospace,
+   bold italic, and the bold and sans Greek), one file each, so a formula with 𝒮 or 𝖳 downloads
+   13–25 KB for its alphabet instead of the full font. These letters never stretch, so a family after
+   the core's sets them as the full font did. Each file is cut the core's way, its range plus the
+   letters FreeType's autohinter measures a font's heights on, which Chrome's light hinting reads:
+   `--unicodes=U+0043,U+0045,U+0048,U+004C,U+004F,U+0051,U+0053-0055,U+005A,U+0062-006B,
+   U+006E-0073,U+0075-0076,U+0078-007A,<the range below>`. Without them an accent sits a pixel off.
+   The face's range leaves them out, so they are never drawn from it. */
+@font-face {
+  font-family: "STIX Two Math Alphabets";
+  src: url("./fonts/stix-two-math-bold-italic.woff2") format("woff2");
+  font-display: swap;
+  unicode-range: U+1D468-1D49B;
+}
+
+@font-face {
+  font-family: "STIX Two Math Alphabets";
+  src: url("./fonts/stix-two-math-script.woff2") format("woff2");
+  font-display: swap;
+  unicode-range: U+1D49C-1D503;
+}
+
+@font-face {
+  font-family: "STIX Two Math Alphabets";
+  src: url("./fonts/stix-two-math-fraktur.woff2") format("woff2");
+  font-display: swap;
+  unicode-range: U+1D504-1D537, U+1D56C-1D59F;
+}
+
+@font-face {
+  font-family: "STIX Two Math Alphabets";
+  src: url("./fonts/stix-two-math-double-struck.woff2") format("woff2");
+  font-display: swap;
+  unicode-range: U+1D538-1D56B, U+1D7D8-1D7E1;
+}
+
+@font-face {
+  font-family: "STIX Two Math Alphabets";
+  src: url("./fonts/stix-two-math-sans.woff2") format("woff2");
+  font-display: swap;
+  unicode-range: U+1D5A0-1D66F, U+1D7E2-1D7F5;
+}
+
+@font-face {
+  font-family: "STIX Two Math Alphabets";
+  src: url("./fonts/stix-two-math-mono.woff2") format("woff2");
+  font-display: swap;
+  unicode-range: U+1D670-1D6A7, U+1D7F6-1D7FF;
+}
+
+@font-face {
+  font-family: "STIX Two Math Alphabets";
+  src: url("./fonts/stix-two-math-greek.woff2") format("woff2");
+  font-display: swap;
+  unicode-range: U+1D71C-1D7CD;
+}
+
+/* The rest of the font, limited to what the core and the alphabets leave out so that no formula
+   downloads it for a character they have. */
 @font-face {
   font-family: "STIX Two Math Full";
   src: url("@fontsource/stix-two-math/files/stix-two-math-latin-400-normal.woff2") format("woff2");
@@ -35,7 +93,7 @@
     U+21C2-21CB, U+21CD-21CF, U+21D6-21D9, U+21DC-21FF, U+2300-2307, U+230C-2328, U+232B-23AF,
     U+23B2-23B3, U+23B6-23DB, U+23E2-2771, U+2774-27E5, U+27EC-27EF, U+27F2-27F4, U+27FB-2909,
     U+290C-294D, U+294F, U+2951-2959, U+295C-295D, U+2960-2982, U+2987-29FF, U+2A1D-2AFB,
-    U+2AFD-2AFE, U+2B00-1D3FF, U+1D468-1D6A7, U+1D71C-1D7CD, U+1D7D8-10FFFF;
+    U+2AFD-2AFE, U+2B00-1D3FF, U+1D800-10FFFF;
 }
 
 @layer base {

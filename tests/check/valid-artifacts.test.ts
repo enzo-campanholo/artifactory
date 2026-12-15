@@ -51,6 +51,8 @@ const mathAndCode = {
       "\\text{área} = \\pi r^2",
       "$$",
       "",
+      "O conjunto $\\mathcal{S}$ dos estados.",
+      "",
       "```python",
       "def area(r):",
       "    return 3.14 * r ** 2",
@@ -1936,6 +1938,33 @@ describe("a repo of valid artifacts, one renamed twice and back, and two just sc
       const page = await builtPage("movimento-uniforme");
       expect(page).toContain("<mtext>média</mtext>");
       expect(page).toContain("<mtext>área</mtext>");
+    });
+
+    it("sets a formula's every character in a STIX Two Math face before the full font, a math alphabet's letters included", async () => {
+      const page = await builtPage("movimento-uniforme");
+      const assets = join(repo.root, "dist/_astro");
+      let css = "";
+      for (const file of await readdir(assets)) {
+        if (file.endsWith(".css")) css += await readFile(join(assets, file), "utf8");
+      }
+      const full = [...css.matchAll(/@font-face\s*\{[^}]*\}/g)]
+        .map(([face]) => face)
+        .find((face) => /font-family:\s*"?STIX Two Math Full"?;/.test(face));
+      const range = [
+        ...(/unicode-range:([^;}]+)/.exec(full ?? "")?.[1] ?? "").matchAll(
+          /U\+([\da-f]+)(?:-([\da-f]+))?/gi,
+        ),
+      ].map(([, from = "", to = from]) => [Number.parseInt(from, 16), Number.parseInt(to, 16)]);
+      expect(range.length, "the full font's range").toBeGreaterThan(0);
+      const formulas = [...page.matchAll(/<math[\s\S]*?<\/math>/g)].map(([math]) =>
+        math.replace(/<[^>]*>/g, ""),
+      );
+      expect(formulas.join(""), "a script letter in a formula").toContain("𝒮");
+      const inFull = [...new Set(formulas.join(""))].filter((character) => {
+        const code = character.codePointAt(0) ?? 0;
+        return range.some(([from = 0, to = 0]) => code >= from && code <= to);
+      });
+      expect(inFull).toEqual([]);
     });
 
     it("writes \\$ as a literal dollar sign", async () => {

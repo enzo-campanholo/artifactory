@@ -70,7 +70,7 @@
     --font-frame: "Archivo Variable", Archivo, "Arial Narrow", sans-serif;
     --font-body: "STIX Two Text Variable", "STIX Two Text", Georgia, serif;
     --font-mono: "Recursive Variable", ui-monospace, monospace;
-    --font-math: "STIX Two Math", "STIX Two Math Full", math;
+    --font-math: "STIX Two Math", "STIX Two Math Alphabets", "STIX Two Math Full", math;
     --font-stretch-frame: 88%;
     --font-stretch-title: 80%;
     --font-stretch-subject: 72%;
