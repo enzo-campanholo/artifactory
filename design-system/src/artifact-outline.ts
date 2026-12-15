@@ -1,5 +1,6 @@
 import { plainText } from "./plain-text.ts";
-import { readQuestions, type NumberedQuestion } from "./question-markers.ts";
+import { readQuestions } from "./question-html.ts";
+import type { NumberedQuestion } from "./question-markers.ts";
 
 export interface Heading {
   depth: number;

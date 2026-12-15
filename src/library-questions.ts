@@ -1,7 +1,5 @@
-import {
-  libraryQuestionsBlock,
-  placedQuestionsInBlock,
-} from "@artifactory/design-system/question-markers";
+import { placedQuestionsInBlock } from "@artifactory/design-system/question-html";
+import { libraryQuestionsBlock } from "@artifactory/design-system/question-markers";
 import type { BuiltSite } from "./built-output.ts";
 import { stampPages } from "./stamp-pages.ts";
 

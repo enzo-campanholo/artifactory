@@ -14,6 +14,7 @@
     "./diagram": "./src/Diagram.astro",
     "./diagram-fonts": "./src/diagram-fonts.ts",
     "./figure": "./src/Figure.astro",
+    "./html-reader": "./src/html-reader.ts",
     "./http-library-transport": "./src/http-library-transport.ts",
     "./http-transports": "./src/http-transports.ts",
     "./kept-library": "./src/kept-library.ts",
@@ -39,6 +40,7 @@
     "./open-question-element": "./src/open-question-element.ts",
     "./proof": "./src/Proof.astro",
     "./question-element": "./src/question-element.ts",
+    "./question-html": "./src/question-html.ts",
     "./question-markers": "./src/question-markers.ts",
     "./ref": "./src/Ref.astro",
     "./saved-state": "./src/saved-state.ts",
@@ -69,6 +71,7 @@
     "@fontsource-variable/recursive": "5.3.0",
     "@fontsource-variable/stix-two-text": "5.3.0",
     "@fontsource/stix-two-math": "5.3.0",
+    "htmlparser2": "12.0.0",
     "temml": "0.14.0"
   }
 }

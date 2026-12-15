@@ -1,5 +1,4 @@
-import { unescapedAttribute } from "./html-attributes.ts";
-import type { AutoCheckedKind, Json, Question } from "./scoring.ts";
+import type { Question } from "./scoring.ts";
 
 export type NumberedQuestion = Question & { number: number };
 
@@ -16,30 +15,8 @@ export function questionAttributes({ id, kind, key }: Question) {
   };
 }
 
-// Astro writes attribute values in double quotes and escapes only `&` and `"` in them, and code
-// blocks escape their "<", so only a question's own start tag matches.
-const questionStartTags =
-  /<[a-z][\w-]*\sid="q-[^"]*"\sdata-question-id="([^"]*)"\sdata-question-kind="([^"]*)"(?:\sdata-question-key="([^"]*)")?/g;
-
 export function numbered(questions: Question[]): NumberedQuestion[] {
   return questions.map((question, index) => ({ ...question, number: index + 1 }));
-}
-
-function markedQuestion(id: string, kind: string, key: string | undefined): Question {
-  if (key === undefined) return { id, kind };
-  return { id, kind: kind as AutoCheckedKind, key: JSON.parse(key) as Json };
-}
-
-export function readQuestions(html: string): NumberedQuestion[] {
-  return numbered(
-    [...html.matchAll(questionStartTags)].map(([, id = "", kind = "", key]) =>
-      markedQuestion(
-        unescapedAttribute(id),
-        unescapedAttribute(kind),
-        key === undefined ? undefined : unescapedAttribute(key),
-      ),
-    ),
-  );
 }
 
 export interface PlacedQuestion {
@@ -64,24 +41,6 @@ function jsonBlock(id: string, value: unknown): string {
   return `<script type="application/json" id="${id}">${json}</script>`;
 }
 
-function jsonInBlock(id: string, html: string): string | undefined {
-  return new RegExp(String.raw`<script type="application/json" id="${id}">([^<]*)</script>`).exec(
-    html,
-  )?.[1];
-}
-
-export function questionsInBlock(html: string): Question[] {
-  return parsedBlock(jsonInBlock(blockId, html)).map(asQuestion);
-}
-
-export function placedQuestionsInBlock(html: string): PlacedQuestion[] {
-  return parsedBlock(jsonInBlock(blockId, html)).map(({ id, number, section }) => ({
-    id,
-    number,
-    section,
-  }));
-}
-
 export function questionsInDocument(): Question[] {
   return parsedBlock(document.getElementById(blockId)?.textContent).map(asQuestion);
 }
@@ -104,10 +63,6 @@ const libraryBlockId = "library-questions";
 
 export function libraryQuestionsBlock(artifacts: LibraryQuestions[]): string {
   return jsonBlock(libraryBlockId, artifacts);
-}
-
-export function libraryQuestionsInBlock(html: string): LibraryQuestions[] {
-  return parsedLibraryBlock(jsonInBlock(libraryBlockId, html));
 }
 
 export function libraryQuestionsInDocument(): LibraryQuestions[] {

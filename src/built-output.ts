@@ -11,7 +11,7 @@ import { linkFailures } from "./internal-links.ts";
 import { stampLibraryQuestions } from "./library-questions.ts";
 import { cutMathFont } from "./math-font.ts";
 import { renderBrokenRulesAsMarkers } from "@artifactory/design-system/component-rules";
-import { questionsInBlock } from "@artifactory/design-system/question-markers";
+import { questionsInBlock } from "@artifactory/design-system/question-html";
 import type { Question } from "@artifactory/design-system/scoring";
 import { manifestFile, questionIdFailures, writeQuestionManifest } from "./question-manifest.ts";
 import { publicPathsFile, writePublicPaths } from "./public-paths.ts";

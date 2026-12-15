@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Window } from "happy-dom";
-import { libraryQuestionsInBlock } from "@artifactory/design-system/question-markers";
+import { libraryQuestionsInBlock } from "@artifactory/design-system/question-html";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   checkTimeout,
