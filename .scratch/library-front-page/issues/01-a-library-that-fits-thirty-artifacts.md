@@ -1,6 +1,6 @@
 # 01: A Library that fits thirty artifacts
 
-Status: needs-info
+Status: ready-for-agent
 Blocked by: None (can start immediately)
 
 Design-system work: run it in a local session with impeccable, after `PRODUCT.md` and `DESIGN.md`.
@@ -14,7 +14,7 @@ Design-system work: run it in a local session with impeccable, after `PRODUCT.md
 - [ ] The statuses and "To revisit" still paint with the rows from what this device last loaded, and the load corrects them without moving the rows, as DESIGN.md requires.
 - [ ] Every state the prototype shows still holds: empty, one artifact, about thirty, much and nothing to revisit, no attempts, first visit while loading, load failed, signed out, Library updated.
 - [ ] Phone and desktop, light, dark and print; no sideways scroll from 320 px to 1920 px.
-- [ ] DESIGN.md's Navigation › Library and drafts page, and its Layout › Library, describe the new page, and `GLOSSARY.md` names any new concept, such as an artifact's number if Contents is chosen.
+- [ ] DESIGN.md's Navigation › Library and drafts page, and its Layout › Library, describe the new page, and `GLOSSARY.md` names any new concept.
 
 ## Comments
 
@@ -30,3 +30,9 @@ The comparison page is `.look/ui-audit/compare.html` in the worktree `/home/isol
 - **Finder:** a find field, "Where you stopped" (in progress and to revisit, merged per artifact), the eight newest, then "Show all 31 artifacts". It is the shortest page, but it hides most of the Library behind a click.
 
 The store's Library summaries carry no time of the latest attempt, so no variant can order by "studied most recently"; In progress and Where you stopped follow the list's published order. A variant that needs that order needs the summary to carry it first.
+
+### 2026-12-14: the owner's pick
+
+**Approved:** Desk. The owner, shown the four variants at 393 px, said "either as it is or desk. The other ones are too noisy", so Contents and Finder are out. Desk is built, as "as it is" leaves both reasons for this ticket in place: every artifact as a two-line wall, and To revisit 3,600 px down.
+
+Keep Desk as quiet as the owner liked it: no artifact numbers, no month headings, no find field. Its checklist still holds; To revisit at about 700 px with four artifacts in progress is within the 852 px first screen, and the build checks it at the worst count the store allows on the first screen.

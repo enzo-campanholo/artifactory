@@ -1,6 +1,6 @@
 # 01: Reach the Library from deep in an artifact
 
-Status: needs-triage
+Status: ready-for-agent
 Blocked by: None (can start immediately)
 
 Design-system work: run it in a local session with impeccable, after `PRODUCT.md` and `DESIGN.md`.
@@ -26,3 +26,15 @@ Three variants are prototyped on branch `t3/design-audit-library-prototypes` (`d
 - **Running head, kept in view (recommended):** once the masthead scrolls away, a running head stays at the top with "← Library" and, on a phone, the current section. It meets every item on every artifact, the ones with no bar or rail included, and covers 48 px.
 
 An artifact without contents or questions has no bar and no rail, so a bar variant needs the bar on every owner's page first. Whichever is chosen, the end of the page could end with the same link, since finishing an artifact is when the owner most often goes back.
+
+### 2026-12-14: the owner's direction
+
+**Approved:** none of the three variants. The owner rejected the bar variants because the bar covers the text, and the kept running head because it spends phone height, which is the scarcest thing on a phone. Their direction: put the way back **inside Contents**, so it takes no room until asked for.
+
+So the way back is a "← Library" (draft: "← Drafts", "Rascunhos"; visitor's form: none) inside the Contents sheet on a phone, and in the rail's contents on a desktop. That changes the checklist's "one action, without scrolling": on a phone it becomes a flick up to bring the bar back, "Contents", then the link. The owner chose that trade over reserved screen space.
+
+Open for the build, to show the owner in screenshots before merging:
+- Where in the sheet it sits (in the sheet's header beside "Close" is the first thing to try), and where in the desktop rail.
+- An artifact with fewer than three sections has no Contents (`sectionsForContents`), and one with no questions either has no bar at all. Those are short; the end of the page should carry the same link (the audit's item 5), and the build says whether that is enough or whether such a page needs Contents anyway.
+
+**Unresolved:** the owner confirms the screenshots of the built way back. It blocks merging this ticket only.
