@@ -83,7 +83,7 @@ export function builtOutput(): AstroIntegration {
         await whenClean(async () => {
           const site = cached ?? (await readBuiltSite(root, outDir));
           const { pages, artifacts } = site;
-          const failures = await holdFirstPaintForScripts(outDir, pages, artifacts);
+          const failures = await holdFirstPaintForScripts(outDir, artifacts);
           for (const failure of failures) report(failure);
           if (failures.length > 0) return;
           await Promise.all([

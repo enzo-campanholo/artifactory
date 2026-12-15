@@ -9,7 +9,6 @@ import LayerOrder from "./LayerOrder.astro";
 import StartFailed from "./StartFailed.astro";
 import StateNotices from "./StateNotices.astro";
 import ThemeHead from "./ThemeHead.astro";
-import paintArtifactFromKeptCopy from "./artifact-kept-paint.js?raw";
 
 /**
  * The page every artifact renders in. The platform wraps each artifact with it, so an artifact never
@@ -46,12 +45,6 @@ const contentHash = createHash("sha256")
   .update(JSON.stringify([lang, title, content]))
   .digest("hex")
   .slice(0, 16);
-const compactKeptPaint = paintArtifactFromKeptCopy
-  .replace(/\/\*[\s\S]*?\*\//g, "")
-  .replace(/^\s*\/\/.*$/gm, "")
-  .replace(/^\s+/gm, "")
-  .replace(/\n+/g, "\n")
-  .trim();
 ---
 
 <!doctype html>
@@ -67,12 +60,6 @@ const compactKeptPaint = paintArtifactFromKeptCopy
     <FontPreloads />
     <StartFailed />
     <LayerOrder />
-    {/*
-     * Holds the first paint until the parser reaches `#artifact-end`, right after the inline
-     * kept-state script has painted any saved answers, attempt summary and notes from the device,
-     * and no longer: not for the page's external modules.
-     */}
-    <link rel="expect" href="#artifact-end" blocking="render" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <link rel="icon" href="/favicon.svg" />
     <title>{title}</title>
@@ -89,12 +76,6 @@ const compactKeptPaint = paintArtifactFromKeptCopy
       content={content}
       lang={lang}
     />
-    <script
-      is:inline
-      data-deployed={import.meta.env.PUBLIC_STATE_TRANSPORT === "http" ? "" : undefined}
-      set:html={compactKeptPaint}
-    />
-    <span id="artifact-end" hidden></span>
   </body>
 </html>
 

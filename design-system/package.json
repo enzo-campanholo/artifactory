@@ -6,7 +6,6 @@
   "type": "module",
   "exports": {
     "./artifact-attempt": "./src/artifact-attempt.ts",
-    "./artifact-kept-paint": "./src/artifact-kept-paint.js",
     "./artifact-layout": "./src/ArtifactLayout.astro",
     "./attempts-panel": "./src/attempts-panel.ts",
     "./catalog": "./catalog/integration.ts",

@@ -51,7 +51,6 @@ export class QuestionAnswer {
   readonly #response: QuestionResponse;
   #cachedStore: Store | undefined;
   #cachedQuestion: NumberedQuestion | undefined;
-  #hydrated = false;
 
   constructor(element: HTMLElement, response: QuestionResponse) {
     this.#element = element;
@@ -90,15 +89,10 @@ export class QuestionAnswer {
   show(store: Store): ShownAnswer | undefined {
     const question = this.#question(store);
     const answer = store.answers.get(question.id);
-    if (answer === undefined) {
-      this.#hydrated = true;
-      return undefined;
-    }
+    if (answer === undefined) return undefined;
     // An answer given on this page shows saving first. One that arrives saved was restored, from
-    // the device (including inline pre-paint) or a load, and a page of them would otherwise all be
-    // read out at once.
-    const restored = (!this.#hydrated || !this.showsAnswer) && answer.status === "saved";
-    this.#hydrated = true;
+    // the device or a load, and a page of them would otherwise all be read out at once.
+    const restored = !this.showsAnswer && answer.status === "saved";
     this.#response.showResponse(answer.response);
     for (const fieldset of this.#element.querySelectorAll("fieldset")) fieldset.disabled = true;
     const { mark } = answer;

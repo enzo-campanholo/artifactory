@@ -56,7 +56,7 @@ if (language !== "en" && language !== "pt-BR")
   invalid("built artifact must have document language en or pt-BR");
 const moduleTags = [...html.matchAll(/<script\b[^>]*>/g)]
   .map(([tag]) => tag)
-  .filter((tag) => /\btype=["']module["']/.test(tag));
+  .filter((tag) => /\btype=["']module["']/.test(tag) && /\bblocking=["']render["']/.test(tag));
 let modulePath: string | undefined;
 for (const tag of moduleTags) {
   const src = /\bsrc=["']([^"']+)["']/.exec(tag)?.[1];
@@ -72,7 +72,7 @@ for (const tag of moduleTags) {
     break;
   }
 }
-if (!modulePath) invalid("built artifact has no page module");
+if (!modulePath) invalid("built artifact has no render-blocking page module");
 const folder = resolve(".look", slug, "browser");
 await rm(folder, { recursive: true, force: true });
 const report: BrowserReport = {

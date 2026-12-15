@@ -89,10 +89,7 @@ const wordJoiner = "\u2060";
     }
   }
 
-  if (customElements.get("artifact-note") === undefined) {
-    customElements.define("artifact-note", ArtifactNote);
-  }
-  queueMarginNoteStacking();
+  customElements.define("artifact-note", ArtifactNote);
   addEventListener("resize", queueMarginNoteStacking);
   void document.fonts.ready.then(queueMarginNoteStacking);
   const main = document.querySelector(".artifact-main");
