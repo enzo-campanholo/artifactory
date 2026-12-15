@@ -292,7 +292,11 @@ describe("a repo with published artifacts and drafts, some with questions", () =
   async function setInHead(
     file: string,
     attribute: string,
-    device: { prefersColorScheme?: "light" | "dark"; storage: Record<string, string> | "blocked" },
+    device: {
+      prefersColorScheme?: "light" | "dark";
+      languages?: string[];
+      storage: Record<string, string> | "blocked";
+    },
   ) {
     const html = await readFile(join(repo.root, "dist", file), "utf8");
     const window = new Window({
@@ -303,6 +307,8 @@ describe("a repo with published artifacts and drafts, some with questions", () =
         device: { prefersColorScheme: device.prefersColorScheme ?? "light" },
       },
     });
+    const { languages = ["en-US", "en"] } = device;
+    Object.defineProperty(window.navigator, "languages", { get: () => languages });
     if (device.storage === "blocked") {
       Object.defineProperty(window, "localStorage", {
         get() {
@@ -896,13 +902,65 @@ describe("a repo with published artifacts and drafts, some with questions", () =
       }
     });
 
-    it("has no eye on the 404", async () => {
-      const notFound = new new Window().DOMParser().parseFromString(
+  });
+
+  describe("the 404", () => {
+    const notFound = async () =>
+      new new Window().DOMParser().parseFromString(
         await readFile(join(repo.root, "dist/404.html"), "utf8"),
         "text/html",
-      );
-      expect(notFound.querySelector("h1")?.textContent).toBe("Not found");
-      expect(notFound.querySelectorAll("button[aria-pressed]")).toHaveLength(0);
+      ) as unknown as Document;
+
+    it("leads back to the Library from its running head over a heading that says the page wasn't found, in English and in Portuguese, with no eye", async () => {
+      const page = await notFound();
+      const read = (lang: "en" | "pt") => {
+        const { copy, toggles } = inLanguage(page.body, lang);
+        const text = (element: Element | null | undefined) =>
+          element?.textContent.replace(/\s+/g, " ").trim();
+        return {
+          wayBack: [...(copy?.querySelectorAll("header a") ?? [])].map((link) => ({
+            href: link.getAttribute("href"),
+            text: text(link),
+          })),
+          headings: [...(copy?.querySelectorAll("h1, h2, h3") ?? [])].map(text),
+          main: [...(copy?.querySelectorAll("main > *") ?? [])].map(text),
+          toggles,
+        };
+      };
+      expect(read("en")).toEqual({
+        wayBack: [{ href: "/", text: "Library" }],
+        headings: ["Page not found"],
+        main: ["Page not found"],
+        toggles: [],
+      });
+      expect(read("pt")).toEqual({
+        wayBack: [{ href: "/", text: "Biblioteca" }],
+        headings: ["Página não encontrada"],
+        main: ["Página não encontrada"],
+        toggles: [],
+      });
+    });
+
+    it("is in Portuguese before the first paint on a browser that prefers it, and in English otherwise", async () => {
+      const langInHead = (languages: string[]) =>
+        setInHead("404.html", "lang", { languages, storage: {} });
+      expect(await langInHead(["pt-BR", "en"])).toBe("pt-BR");
+      expect(await langInHead(["fr-FR", "pt-PT", "en"])).toBe("pt-BR");
+      expect(await langInHead(["en-GB", "pt-BR"])).toBe("en");
+      expect(await langInHead(["fr-FR"])).toBe("en");
+    });
+
+    it("declares the frame's faces as its only fonts, and none of the body, math or code", async () => {
+      const page = await notFound();
+      const styles = [...page.querySelectorAll("style")].map((style) => style.textContent);
+      const linked = [...page.querySelectorAll('link[rel="stylesheet"]')];
+      const faces = styles
+        .join("\n")
+        .match(/@font-face\s*\{[^}]*\}/g)
+        ?.map((face) => /font-family:\s*"?([^";]+)/.exec(face)?.[1]);
+      expect(linked).toEqual([]);
+      expect(new Set(faces)).toEqual(new Set(["Archivo Variable"]));
+      expect(styles.join("\n")).toContain("url(/_astro/archivo-latin-wdth-normal.");
     });
   });
 

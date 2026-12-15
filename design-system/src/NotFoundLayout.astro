@@ -1,16 +1,16 @@
 ---
+import ArtifactBack from "./ArtifactBack.astro";
+import Bilingual from "./Bilingual.astro";
+import LayerOrder from "./LayerOrder.astro";
 import ThemeHead from "./ThemeHead.astro";
+import pageStyles from "./page.css?inline";
+import tokens from "./tokens.css?inline";
 
 /**
- * The page for an address with nothing at it. It follows the theme this device chose and otherwise
- * keeps the browser's own look. The platform renders it; an artifact never uses this layout.
+ * The page for an address with nothing at it: the running head with the way back to the Library
+ * over the heading that says so, in English or in Portuguese as the browser prefers. It follows the
+ * theme this device chose. The platform renders it; an artifact never uses this layout.
  */
-interface Props {
-  /** The document title. */
-  title: string;
-}
-
-const { title } = Astro.props;
 ---
 
 <!doctype html>
@@ -18,28 +18,83 @@ const { title } = Astro.props;
   <head>
     <meta charset="utf-8" />
     <ThemeHead />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <link rel="icon" href="/favicon.svg" />
-    <title>{title}</title>
+    <LayerOrder />
+    {/*
+     * Inline, so the page is one response: a missing address answers before any stylesheet could.
+     * Its only font is the frame's, the file the Library and every artifact have already fetched.
+     */}
+    <style is:inline set:html={tokens + pageStyles}></style>
     <style is:inline>
-      :root {
-        color-scheme: light dark;
-      }
-      :root[data-theme="light"] {
-        color-scheme: light;
-      }
-      :root[data-theme="dark"] {
-        color-scheme: dark;
-      }
-      @media print {
-        :root,
-        :root[data-theme] {
-          color-scheme: light;
+      @layer components {
+        body {
+          font-family: var(--font-frame);
+          font-stretch: var(--font-stretch-frame);
+          font-weight: var(--font-weight-frame);
+        }
+
+        .not-found-running-head {
+          display: flex;
+          align-items: center;
+          box-sizing: border-box;
+          min-block-size: 2.125rem;
+          padding: 0 var(--inset) var(--inset);
+          border-block-end: var(--rule-heavy) solid var(--color-text);
+          font-size: var(--font-size-frame-small);
+          line-height: var(--line-height-frame);
+        }
+
+        .artifact-back {
+          display: inline-flex;
+          align-items: center;
+          gap: 0.375rem;
+          min-block-size: var(--target);
+          margin-block: calc((1lh - var(--target)) / 2);
+
+          > svg {
+            flex: none;
+            inline-size: 1rem;
+            block-size: 1rem;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 2;
+            stroke-linecap: square;
+          }
+
+          @media print {
+            display: none;
+          }
         }
       }
     </style>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <link rel="icon" href="/favicon.svg" />
+    <title>Page not found</title>
+    {/*
+     * No artifact gives this page a language, so it takes the first of English and Portuguese the
+     * browser asks for, before the first paint, and stays English without a script.
+     */}
+    <script is:inline>
+      const preferred = navigator.languages.find((tag) => /^(?:pt|en)(?:-|$)/i.test(tag));
+      if (preferred?.toLowerCase().startsWith("pt")) {
+        document.documentElement.lang = "pt-BR";
+        document.title = "Página não encontrada";
+      }
+    </script>
   </head>
   <body>
-    <slot />
+    <div class="page">
+      <header class="not-found-running-head">
+        <ArtifactBack draft={false} />
+      </header>
+      <main>
+        {/*
+         * The heading is the page's last text: the frame's font arrives after the first paint, with
+         * no preload or hold here, and a line under a heading that wrapped in the fallback would move.
+         */}
+        <h1 class="page-heading">
+          <Bilingual en="Page not found" pt="Página não encontrada" />
+        </h1>
+      </main>
+    </div>
   </body>
 </html>
