@@ -1,6 +1,6 @@
 # 09: One loading lifecycle for the store and the Library statuses
 
-Status: ready-for-agent
+Status: claimed
 Blocked by: None (ticket 07 is resolved)
 
 Source: [the 2026-12-14 survey](../spec.md), deepening candidate 3 (Worth exploring), and stability item S6 through [ticket 07](07-a-test-s-stores-stop-listening-when-it-ends.md). This ticket is the design conversation the spec asked for. The owner picks an option below. Once they have, this ticket gets its checklist and goes to `ready-for-agent`.
