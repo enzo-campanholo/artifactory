@@ -356,15 +356,15 @@ describe("a repo with published artifacts and drafts, some with questions", () =
 
     // In progress and To revisit come from the statuses, so the built page holds only their places.
     function parts(page: Document) {
-      return [...(page.querySelector(".library-desk")?.children ?? [])]
-        .filter((part) => part.localName !== "script")
-        .map((part) => ({
-          part:
-            part.localName === "section"
-              ? part.querySelector("h2")?.textContent
-              : part.className || part.localName,
-          empty: part.childElementCount === 0,
-        }));
+      const shown = (element: Element) => element.localName !== "script";
+      return [...(page.querySelector(".library-desk")?.children ?? [])].filter(shown).map((part) =>
+        part.localName === "section"
+          ? {
+              part: part.querySelector("h2")?.textContent,
+              holds: [...part.children].filter(shown).map((child) => child.className),
+            }
+          : { part: part.className || part.localName, empty: part.childElementCount === 0 },
+      );
     }
 
     it("lists every published artifact in the Library, one line each, newest published first and same-day ones by title", async () => {
@@ -395,19 +395,18 @@ describe("a repo with published artifacts and drafts, some with questions", () =
       expect(links(drafts)).toEqual(["/integrais/", "/genetica/"]);
     });
 
-    it("holds the places of In progress and To revisit, empty, above the list under its heading, with the subject filter above all three", async () => {
+    it("holds the places of In progress and To revisit, empty, above the list under its heading, with the subject filter between that heading and the list", async () => {
       const inProgress = { part: "library-in-progress", empty: true };
       const revisit = { part: "library-revisit", empty: true };
       expect(parts(await builtPage(""))).toEqual([
-        { part: "library-filter", empty: false },
         inProgress,
         revisit,
-        { part: "All artifacts", empty: false },
+        { part: "All artifacts", holds: ["library-label", "library-filter", "library-index"] },
       ]);
-      expect(parts(await builtPage("drafts"))).toEqual([
+      expect(parts(await builtPage("drafts")), "no filter on two drafts").toEqual([
         inProgress,
         revisit,
-        { part: "All drafts", empty: false },
+        { part: "All drafts", holds: ["library-label", "library-index"] },
       ]);
     });
 

@@ -9,7 +9,7 @@ Design-system work: run it in a local session with impeccable, after `PRODUCT.md
 
 **What to build:** the variant the owner picks, built properly in `LibraryLayout.astro` for both the Library and the drafts page. Then delete the prototype harness (`src/prototypes/README.md` lists every file).
 
-- [x] "To revisit" follows In progress, as Desk prototyped it: with 31 artifacts listed, with the subject filter above it, it is on the first screen at 393 × 852 with up to three artifacts in progress and at 1280 × 900 with up to about six, and more in progress push it down (the owner accepted Desk's order on 2026-12-15).
+- [x] "To revisit" follows In progress, as Desk prototyped it: with 31 artifacts listed and the subject filter under "All artifacts", its heading is on the first screen with four artifacts in progress, at 733 px at 393 × 852 and at 599 px at 1280 × 900, and more in progress push it down (the owner accepted Desk's order on 2026-12-15, and the filter's place on 2026-12-15).
 - [x] Every artifact stays reachable from the Library, and none is grouped by subject.
 - [x] The statuses, In progress and "To revisit" still paint with the rows from what this device last loaded, and a load that agrees leaves every node in place; a load that differs changes In progress and To revisit once and the list moves with them (accepted on 2026-12-15), and a link focused in In progress keeps focus.
 - [x] Every state the prototype shows still holds: empty, one artifact, about thirty, much and nothing to revisit, no attempts, first visit while loading, load failed, signed out, Library updated.
@@ -87,3 +87,36 @@ On `t3/library-desk-way-back`, with the back-to-the-library follow-up.
 - leave it as is.
 
 Nothing waits on the answer; a change would be a follow-up.
+
+### 2026-12-15: the filter goes back below the parts
+
+**Approved:** the filter moves back below In progress and To revisit, under "All artifacts". This answers the Unresolved note in "closed" above. The owner was shown phone screenshots at 393 × 852 with 31 artifacts and four in progress: To revisit's heading at 849 px with the filter on top, and at 733 px with the filter below the parts. In the orchestrator thread (T3 `11d25e9d-4a87-4999-ba7d-33fecc521dca`, 2026-12-15) the owner said: "I believe the filter moved back looks the cleanest of them all." The orchestrator agreed. The approval covers only the filter's place. The filter still narrows all three parts, the threshold for showing it is unchanged, In progress rows still read "N of M answered", and the row-by-row load and the way back inside Contents stay as `473f41d` left them.
+
+**Result:** on branch `t3/library-filter-back-above-all-artifacts`.
+- **Placement:** `LibraryLayout.astro` sets the filter and its count where they stood before `473f41d`: inside the "All artifacts" ("All drafts") part, under its heading, `--space-3` above the list's first line. The parts are `--space-5` apart again, as they were then.
+- **Scroll anchoring:** Chrome 155's scroll anchoring didn't hold the filter when a subject was picked:
+  - focused or not, the filter moved by 190 px or more when In progress and To revisit above it shrank, at 393 px and at 1280 px;
+  - it moved by 595 px at 393 px (459 px at 1280 px) going back to All, when they grew.
+  
+  The filter's change handler now scrolls by however far the filter moved, so it stays where it stood on the screen. It can still move at the page's two ends:
+  - **the foot:** the narrowed page is too short to scroll that far. At 393 px, picking a six-artifact subject with the filter 100 px from the top leaves it at 280 px, on screen, with the six lines under it;
+  - **the top:** the parts above it are shorter than the filter's distance from the screen's top.
+- **Docs:** DESIGN.md (Library and drafts page, The filter) and `test-seams.md` say where the filter sits. `.impeccable/design.json` never named its place, so it is unchanged. The first checklist item now reads with the filter's new place.
+
+**Evidence:** untracked, in `.look/library-filter/` of worktree `t3-17827bf5-8794a3bea8009c2c`. The placeholders were 30 invented published artifacts and 3 invented drafts beside `rsa-from-scratch`. They were deleted before the check and were never committed.
+- **Screenshots:** `before/` and `after/`, at 320, 393 and 1280 px, light and dark, first screen and full page, of the Library (31 artifacts, four in progress), the Library filtered to one subject, and the drafts page. `compare/*-before-after.png` sets each first screen side by side.
+- **Pixel diff** (`compare/diff.json`, 0 failures): every block of each full page is pixel-identical before and after, only shifted. The blocks are what stands above the parts, In progress, To revisit, the "All artifacts" heading, the filter, the list and what stands below it. Every row between two blocks is bare background. At 393 px, In progress, To revisit and the heading move up 116 px, the filter moves down 1,068 px, and the list moves up 24 px (`--space-5` less `--space-3`). The drafts page, with no filter on three drafts, is identical as a whole page.
+- **Scroll anchoring:**
+  - without the handler: `anchor-without-handler/anchor.json`;
+  - with it: `anchor/anchor.json`, keyboard, tap and script changes, from All to a subject and back, at 393 and 1280 px. With a spacer under the page, which takes away the end of the page, the filter moved 0 px in every case. Focus stayed on the select. The count is a polite live region (role status) whose text changed from "31 artifacts" to "6 artifacts" and back.
+- **Sideways scroll:** none from 320 to 1920 px, in 2 px steps plus 639, 641, 1023 and 1025, at 100% and 200% text, on the Library, the filtered Library and the drafts page (`sweep/sweep.json`).
+- **Tests:** seam 1's "holds the places of In progress and To revisit…" now pins the filter between the "All artifacts" heading and the list, and no filter on the drafts page. It failed against the filter on top (`vitest-seam1-red.log`) and passes now. No seam 3 test placed the filter, since their markup has none.
+
+### 2026-12-15: handoff
+
+Owner: the implementation sub-agent of T3 thread `11d25e9d-4a87-4999-ba7d-33fecc521dca`; no delegated agents.
+Where: worktree `t3-17827bf5-8794a3bea8009c2c`, branch `t3/library-filter-back-above-all-artifacts`, the commit that adds this comment.
+Done: the filter's move, its change handler, the docs and the seam 1 test, with the evidence in the comment above. The full `pnpm check` runs on this commit next.
+Partial: none. Findings: none.
+Decisions: "the filter goes back below the parts" above (Approved).
+Running: none. Next: run the full `pnpm check` on this commit and confirm `check.applicability` is `current`.

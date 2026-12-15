@@ -112,65 +112,74 @@ const publishedOn = (date: Date) => shortDate(date, "en", { timeZone: "UTC" });
         <p class="library-empty">{empty}</p>
       ) : (
         <div class="library-desk">
-          {/* Above all three parts, so nothing it narrows stands above it and moves it. */}
-          {filtered && (
-            <>
-              <p class="library-filter">
-                <label for="library-subject">Subject</label>
-                <select id="library-subject" autocomplete="off">
-                  <option value="" data-shown={rowsShown(artifacts.length)}>
-                    All
-                  </option>
-                  {subjects.map(({ name, lang, count }) => (
-                    <option value={name} lang={lang} data-shown={rowsShown(count)}>
-                      {name}
-                    </option>
-                  ))}
-                </select>
-                <output class="library-count" for="library-subject">
-                  {rowsShown(artifacts.length)}
-                </output>
-              </p>
-              {/* Inline and before the parts, so a filtered page never paints in full first. */}
-              <script is:inline>
-                {
-                  const select = document.getElementById("library-subject");
-                  const count = document.querySelector(".library-count");
-                  const filter = document.head.appendChild(document.createElement("style"));
-                  const show = (subject) => {
-                    select.value = subject;
-                    const chosen = `[data-subject="${CSS.escape(subject)}"]`;
-                    // A hidden group is still the next group's sibling, so without the margin
-                    // rule the first group shown would stand 1rem under the label instead of 0.
-                    filter.textContent =
-                      subject === ""
-                        ? ""
-                        : `.library-index-row:not(${chosen}), .library-row:not(${chosen}),
-                          .library-revisit-group:not(${chosen}),
-                          .library-in-progress:not(:has(${chosen})),
-                          library-revisit:not(:has(${chosen})) { display: none; }
-                          .library-revisit-group:nth-child(1 of ${chosen}) { margin-block-start: 0; }`;
-                    const { shown } = select.selectedOptions[0].dataset;
-                    if (count.textContent !== shown) count.textContent = shown;
-                    const url = new URL(location.href);
-                    if (subject === "") url.searchParams.delete("subject");
-                    else url.searchParams.set("subject", subject);
-                    history.replaceState(history.state, "", url);
-                  };
-                  const requested = new URLSearchParams(location.search).get("subject") ?? "";
-                  show(
-                    [...select.options].some(({ value }) => value === requested) ? requested : "",
-                  );
-                  select.addEventListener("change", () => show(select.value));
-                }
-              </script>
-            </>
-          )}
           {/* Both fill in from the statuses, as the list's own statuses do. */}
           <div class="library-in-progress"></div>
           <library-revisit></library-revisit>
           <section class="library-part">
             <h2 class="library-label">{everything}</h2>
+            {filtered && (
+              <>
+                <p class="library-filter">
+                  <label for="library-subject">Subject</label>
+                  <select id="library-subject" autocomplete="off">
+                    <option value="" data-shown={rowsShown(artifacts.length)}>
+                      All
+                    </option>
+                    {subjects.map(({ name, lang, count }) => (
+                      <option value={name} lang={lang} data-shown={rowsShown(count)}>
+                        {name}
+                      </option>
+                    ))}
+                  </select>
+                  <output class="library-count" for="library-subject">
+                    {rowsShown(artifacts.length)}
+                  </output>
+                </p>
+                {/* Inline and before the list, so a filtered list never paints in full first. */}
+                <script is:inline>
+                  {
+                    const select = document.getElementById("library-subject");
+                    const count = document.querySelector(".library-count");
+                    const filter = document.head.appendChild(document.createElement("style"));
+                    const show = (subject) => {
+                      select.value = subject;
+                      const chosen = `[data-subject="${CSS.escape(subject)}"]`;
+                      // A hidden group is still the next group's sibling, so without the margin
+                      // rule the first group shown would stand 1rem under the label instead of 0.
+                      filter.textContent =
+                        subject === ""
+                          ? ""
+                          : `.library-index-row:not(${chosen}), .library-row:not(${chosen}),
+                            .library-revisit-group:not(${chosen}),
+                            .library-in-progress:not(:has(${chosen})),
+                            library-revisit:not(:has(${chosen})) { display: none; }
+                            .library-revisit-group:nth-child(1 of ${chosen}) { margin-block-start: 0; }`;
+                      const { shown } = select.selectedOptions[0].dataset;
+                      if (count.textContent !== shown) count.textContent = shown;
+                      const url = new URL(location.href);
+                      if (subject === "") url.searchParams.delete("subject");
+                      else url.searchParams.set("subject", subject);
+                      history.replaceState(history.state, "", url);
+                    };
+                    const requested = new URLSearchParams(location.search).get("subject") ?? "";
+                    show(
+                      [...select.options].some(({ value }) => value === requested) ? requested : "",
+                    );
+                    // In progress and To revisit above the filter shrink or grow with the subject,
+                    // and Chrome's scroll anchoring doesn't hold the filter, so this keeps it where
+                    // the owner chose, unless the page ends first.
+                    select.addEventListener("change", () => {
+                      const { top } = select.getBoundingClientRect();
+                      show(select.value);
+                      scrollBy({
+                        top: select.getBoundingClientRect().top - top,
+                        behavior: "instant",
+                      });
+                    });
+                  }
+                </script>
+              </>
+            )}
             <ol class="library-index">
               {artifacts.map((artifact) => (
                 <li
@@ -286,7 +295,7 @@ const publishedOn = (date: Date) => shortDate(date, "en", { timeZone: "UTC" });
       flex-wrap: wrap;
       align-items: center;
       gap: var(--space-2) 0.75rem;
-      margin: 0;
+      margin: 0 0 var(--space-3);
       padding-inline: var(--inset);
       font-family: var(--font-frame);
       font-stretch: var(--font-stretch-frame);
