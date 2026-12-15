@@ -11,3 +11,14 @@ Source: [the 2026-12-14 survey](../spec.md), stability item S7.
 
 - [ ] The expected date is read before and after the `pnpm new` runs, and the scaffold's published date must equal one of the two.
 - [ ] `pnpm check` passes.
+
+## Comments
+
+### 2026-12-14: handoff
+
+Owner: the implementation sub-agent of T3 thread 11d25e9d-4a87-4999-ba7d-33fecc521dca; no delegated agents.
+Where: upstream worktree `t3-2ad3111c-55e7025e744b66db`, branch `t3/build-failure-and-date-test-stability`, HEAD `7fc4570` before this comment.
+Done: tickets 06 and 08 implemented with their tests shown red, then green; check none yet.
+Partial: none. Findings: none.
+Decisions: changes outside `artifacts/` approved by the owner for this work (brief from the thread above).
+Running: none. Next: full `scripts/heavy pnpm check`, then close both tickets.
