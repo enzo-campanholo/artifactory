@@ -32,6 +32,20 @@ const cleanVitestProbe = [
   "",
 ].join("\n");
 
+const storeSetup = (value: string) =>
+  `(globalThis as { setupProbe?: string }).setupProbe = ${JSON.stringify(value)};\nexport {};\n`;
+
+const storeSetupProbe = [
+  'import { describe, expect, it } from "vitest";',
+  "",
+  'describe("store setup probe", () => {',
+  '  it("runs after the store project\'s setup file", () => {',
+  '    expect((globalThis as { setupProbe?: string }).setupProbe).toBe("clean");',
+  "  });",
+  "});",
+  "",
+].join("\n");
+
 const cleanCallee = "export function ping(): void {\n  return;\n}\n";
 
 const cleanWorkerTsconfig = '{\n  "extends": "../../worker/tsconfig.json"\n}\n';
@@ -77,6 +91,8 @@ describe("cached checks catch cross-project, nested-tsconfig, cross-file, global
       "tests/worker/token.test.ts": cleanWorkerTest,
       "prettier-local-plugin.mjs": customPrettierPlugin("hello\n"),
       "prettier-probe.custom": "hello\n",
+      "tests/store/page-per-test.ts": storeSetup("clean"),
+      "tests/store/setup-probe.test.ts": storeSetupProbe,
     });
     const configPath = join(repo.root, "prettier.config.ts");
     const originalConfig = await readFile(configPath, "utf8");
@@ -163,6 +179,28 @@ describe("cached checks catch cross-project, nested-tsconfig, cross-file, global
       ),
     ).toBe(true);
   });
+
+  it(
+    "re-runs the store tests when only their project's setup file changes",
+    async () => {
+      // The targeted run put every file back, so the warm pass's results hold for all but this.
+      const storeSetupFile = join(repo.root, "tests/store/page-per-test.ts");
+      try {
+        await writeFile(storeSetupFile, storeSetup("changed"));
+        const run = await repo.check();
+        expect(run.exitCode).toBe(1);
+        expect(
+          run.summary.some(
+            (line) =>
+              line.startsWith("tests/store/setup-probe.test.ts:") && line.includes("error vitest:"),
+          ),
+        ).toBe(true);
+      } finally {
+        await writeFile(storeSetupFile, storeSetup("clean"));
+      }
+    },
+    checkTimeout,
+  );
 
   it(
     "re-lints files under a nested tsconfig when its compiler options change after a warm pass",

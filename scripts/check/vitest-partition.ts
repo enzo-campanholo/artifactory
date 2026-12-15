@@ -151,9 +151,24 @@ export function computeTestKeys(root: string): {
     return hash.digest("hex");
   };
 
-  // Unmapped files and every tsconfig anywhere in the repo invalidate every test.
+  // Unmapped files and every tsconfig anywhere in the repo invalidate every test. So does code under
+  // tests/ that no test imports: only the Vitest config can load it, as a project's setup file that
+  // runs before each of its tests.
   const unmappedFiles = repoFiles.filter((file) => !isKnownAreaFile(file));
-  const globalFiles = [...sharedGlobalFiles, ...tsconfigFilesIn(repoFiles), ...unmappedFiles];
+  const importedByTests = new Set(testFiles.flatMap((file) => graph.transitive(file).files));
+  const loadedByConfig = repoFiles.filter(
+    (file) =>
+      file.startsWith("tests/") &&
+      /\.(?:[cm]?[jt]sx?)$/.test(file) &&
+      !isRunnableTest(file) &&
+      !importedByTests.has(file),
+  );
+  const globalFiles = [
+    ...sharedGlobalFiles,
+    ...tsconfigFilesIn(repoFiles),
+    ...unmappedFiles,
+    ...loadedByConfig,
+  ];
   const globalHash = createHash("sha256")
     .update(cacheVersion)
     .update("\0")

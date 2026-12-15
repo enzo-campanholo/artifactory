@@ -50,3 +50,7 @@ Checklist addition:
 **Validation:** full `pnpm check` on the final HEAD of `t3/test-stores-stop-listening`.
 
 **Not done:** no review was run in this session; the orchestrator that delegated the ticket receives the result.
+
+### 2026-12-15: review fix, the setup file in the check's cache keys
+
+The orchestrator's review found that the check's Vitest cache keys follow only what each test imports, and no test imports `tests/store/page-per-test.ts`, so a change to the setup file alone let `pnpm check` pass the store tests from cache. Proved with a new case in `tests/check/check-caches.test.ts`, "re-runs the store tests when only their project's setup file changes", which fails without the fix (the check exits 0). Fixed in `scripts/check/vitest-partition.ts`: code under `tests/` that no test imports can only be loaded by the Vitest config, so it now invalidates every test. On this repo that is the setup file and `tests/worker/env.d.ts`, neither edited often.
