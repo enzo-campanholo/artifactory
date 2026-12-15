@@ -161,10 +161,10 @@
     }
   }
 
-  /* Where the caption's longest word and the arrows can't share the line, as at a large default
-     font on a phone, the arrows wrap under the caption, still on the right, rather than run past
-     the column or squeeze the caption under its own words. */
+  /* The row is a container so its content never widens it past the column, as it did a Stage's
+     controls at a large default font. */
   .step-controls {
+    container: step-row / inline-size;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -173,10 +173,6 @@
     > button {
       justify-content: center;
       padding: 0;
-    }
-
-    > .step-where + button {
-      margin-inline-start: auto;
     }
 
     > button > svg {
@@ -192,10 +188,21 @@
     flex: 1;
     align-items: baseline;
     gap: 0.875rem;
-    min-inline-size: min-content;
+    min-inline-size: 0;
 
     > p {
       margin: 0;
+    }
+
+    /* Beside the arrows the caption keeps at least 8.25rem. A narrower row, which only a large
+       default font makes (at 16px no row from 320 px up is under 17rem), sets the
+       caption on its own line and both arrows under it, on the right. */
+    @container step-row (width < 15rem) {
+      flex-basis: 100%;
+
+      + button {
+        margin-inline-start: auto;
+      }
     }
 
     /* The counter keeps its tight line over the caption, which wraps in the book face. */
