@@ -1,22 +1,6 @@
 import { goTo } from "./go-to.ts";
-import { whenLibraryStatusesStart } from "./library-statuses.ts";
+import { noticeKinds, whenNoticeSourceStarts, type NoticeSource } from "./notice-source.ts";
 import { questionAnchor } from "./question-markers.ts";
-import { whenStoreStarts, type Store } from "./state.ts";
-
-const shownWhen = [
-  "loadFailed",
-  "signedOut",
-  "artifactUpdated",
-  "libraryUpdated",
-  "attemptSwitched",
-  "startedOver",
-] as const;
-
-interface NoticeSource {
-  readonly notices: Partial<Record<(typeof shownWhen)[number], boolean>>;
-  retry(): void;
-  subscribe(listener: () => void): () => void;
-}
 
 const labels = {
   en: {
@@ -41,7 +25,6 @@ function pageLanguage(): "en" | "pt" {
 
 class StateNotices extends HTMLElement {
   #source: NoticeSource | undefined;
-  #store: Store | undefined;
   #lostShown = "";
 
   constructor() {
@@ -55,7 +38,7 @@ class StateNotices extends HTMLElement {
         this.#retry(control);
       }
       if (action === "reload") location.reload();
-      if (action === "undo-start-over") this.#store?.answers.undoStartOver();
+      if (action === "undo-start-over") this.#source?.undoStartOver?.();
       if (action === "go-to-lost" && control instanceof HTMLAnchorElement) {
         const target = document.getElementById(control.hash.slice(1));
         if (target === null) return;
@@ -66,14 +49,9 @@ class StateNotices extends HTMLElement {
   }
 
   connectedCallback() {
-    whenStoreStarts((store) => {
+    whenNoticeSourceStarts((source) => {
       if (this.#source !== undefined) return;
-      this.#store = store;
-      this.#connect(store.answers);
-    });
-    whenLibraryStatusesStart((statuses) => {
-      if (this.#source !== undefined) return;
-      this.#connect(statuses);
+      this.#connect(source);
     });
   }
 
@@ -94,13 +72,13 @@ class StateNotices extends HTMLElement {
   #show(source: NoticeSource) {
     const focused = this.contains(document.activeElement) ? document.activeElement : null;
     const { notices } = source;
-    for (const notice of shownWhen) {
+    for (const notice of noticeKinds) {
       const part = this.querySelector<HTMLElement>(`[data-notice=${notice}]`);
       if (part !== null) part.hidden = notices[notice] !== true;
     }
     this.#settleRetry(notices.loadFailed === true);
-    if (this.#store !== undefined) {
-      this.#showLost(this.#store, new Set(this.#store.answers.notices.lostAnswers));
+    if (notices.lostAnswers !== undefined && source.questions !== undefined) {
+      this.#showLost(source.questions, new Set(notices.lostAnswers));
     }
     if (focused !== null && focused.closest("[hidden]") !== null) {
       const main = document.querySelector("main");
@@ -122,14 +100,14 @@ class StateNotices extends HTMLElement {
     }
   }
 
-  #showLost(store: Store, lost: Set<string>) {
+  #showLost(questions: readonly { id: string; number: number }[], lost: Set<string>) {
     const shown = [...lost].join(" ");
     if (shown === this.#lostShown) return;
     this.#lostShown = shown;
     for (const part of this.querySelectorAll<HTMLElement>(".state-notices-lost")) {
       part.hidden = lost.size === 0;
     }
-    const first = store.answers.questions.find(({ id }) => lost.has(id));
+    const first = questions.find(({ id }) => lost.has(id));
     if (first === undefined) return;
     const text = labels[pageLanguage()];
     const plural = new Intl.PluralRules(document.documentElement.lang || "en").select(lost.size);

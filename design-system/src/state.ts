@@ -1,3 +1,5 @@
+import { keepFresh } from "./keep-fresh.ts";
+import { publishNoticeSource } from "./notice-source.ts";
 import { numbered, type NumberedQuestion } from "./question-markers.ts";
 import {
   addToAttempts,
@@ -65,17 +67,6 @@ export function memoryTransport(seed: ArtifactState): MemoryTransport {
       return resolve({ outcome: "saved", answer: saved });
     },
   };
-}
-
-export function keepFresh({ load, retry }: { load: () => void; retry: () => void }): void {
-  window.addEventListener("focus", retry);
-  window.addEventListener("online", retry);
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") load();
-  });
-  window.addEventListener("pageshow", (event) => {
-    if (event.persisted) load();
-  });
 }
 
 export interface PageAnswer {
@@ -537,6 +528,7 @@ export function startStore({
 }): Store {
   const store = createStore(artifactId, contentHash, questions, transport, startFrom);
   pageStore = store;
+  publishNoticeSource(store.answers);
   for (const connect of waitingForStore.splice(0)) connect(store);
   return store;
 }

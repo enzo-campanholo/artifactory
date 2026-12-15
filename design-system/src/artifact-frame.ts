@@ -110,7 +110,7 @@ class ArtifactFrame extends HTMLElement {
     };
     addEventListener("scroll", schedule, { passive: true });
     addEventListener("hashchange", schedule);
-    update();
+    schedule();
   }
 
   #showBarOnScrollUp() {

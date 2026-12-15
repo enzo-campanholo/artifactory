@@ -156,7 +156,7 @@ interface Fade {
 }
 
 class ArtifactStage extends HTMLElement {
-  #build: Promise<Build<RunInput> | undefined> = Promise.resolve(undefined);
+  #build: Promise<Build<RunInput> | undefined> | undefined;
   #page: StageOnPage | undefined;
   #fades = new Map<Element, Fade>();
   #row: StepRow | undefined;
@@ -182,15 +182,11 @@ class ArtifactStage extends HTMLElement {
   }
 
   connectedCallback() {
-    const module = this.dataset.module;
-    if (module !== undefined) {
-      this.#build = (
-        import(/* @vite-ignore */ module) as Promise<{ default: Build<RunInput> }>
-      ).then(
-        (loaded) => loaded.default,
-        () => undefined,
-      );
-    }
+    const warm = () => {
+      void this.#loadBuild();
+    };
+    this.addEventListener("pointerenter", warm, { once: true, passive: true });
+    this.addEventListener("focusin", warm, { once: true });
     const page = new StageOnPage(this, (part, recolour) => {
       this.#fade(part, recolour);
     });
@@ -200,6 +196,19 @@ class ArtifactStage extends HTMLElement {
     });
     page.open();
     this.#linkParts(page);
+  }
+
+  #loadBuild(): Promise<Build<RunInput> | undefined> {
+    if (this.#build !== undefined) return this.#build;
+    const module = this.dataset.module;
+    this.#build =
+      module === undefined
+        ? Promise.resolve(undefined)
+        : (import(/* @vite-ignore */ module) as Promise<{ default: Build<RunInput> }>).then(
+            (loaded) => loaded.default,
+            () => undefined,
+          );
+    return this.#build;
   }
 
   // `pnpm look` and the catalog find what to press through the Stage's module, not its classes.
@@ -215,12 +224,22 @@ class ArtifactStage extends HTMLElement {
   // in for the keyboard and screen readers, so the drawing adds no tab stop.
   #linkParts(page: StageOnPage) {
     const svg = page.drawing;
-    if (svg === null) return;
-    // InlineSvg lets the drawing shrink to `--min-drawing-width`, its smallest scale.
-    const smallest = Number.parseFloat(svg.style.getPropertyValue("--min-drawing-width"));
-    const units = target / (Math.min(1, smallest / svg.viewBox.baseVal.width) || 1);
+    if (svg === null || page.options.length === 0) return;
+    const linked: { part: SVGGraphicsElement; value: string }[] = [];
     for (const option of page.options) {
       for (const part of page.partsNamed(option.value)) {
+        part.dataset.choice = option.value;
+        linked.push({ part, value: option.value });
+      }
+    }
+    if (linked.length === 0) return;
+    // Defer `getBBox()` past the initial synchronous parse/upgrade pass to avoid forced SVG layout.
+    requestAnimationFrame(() => {
+      if (!this.isConnected) return;
+      // InlineSvg lets the drawing shrink to `--min-drawing-width`, its smallest scale.
+      const smallest = Number.parseFloat(svg.style.getPropertyValue("--min-drawing-width"));
+      const units = target / (Math.min(1, smallest / svg.viewBox.baseVal.width) || 1);
+      for (const { part, value } of linked) {
         const box = part.getBBox();
         const width = Math.max(box.width, units);
         const height = Math.max(box.height, units);
@@ -230,15 +249,14 @@ class ArtifactStage extends HTMLElement {
         hit.setAttribute("width", String(width));
         hit.setAttribute("height", String(height));
         hit.setAttribute("fill", "transparent");
-        part.dataset.choice = option.value;
         // A group holds its hit area behind its shapes; a lone shape gets it just behind itself.
         if (part instanceof SVGGElement) part.prepend(hit);
         else {
-          hit.dataset.choice = option.value;
+          hit.dataset.choice = value;
           part.before(hit);
         }
       }
-    }
+    });
   }
 
   // A checked option with no run behind it, such as one a refusal left, chooses again. Option names
@@ -276,7 +294,7 @@ class ArtifactStage extends HTMLElement {
 
   async #run(input: RunInput) {
     const running = ++this.#running;
-    const build = await this.#build;
+    const build = await this.#loadBuild();
     if (running !== this.#running) return;
     const run =
       build === undefined || this.#page === undefined

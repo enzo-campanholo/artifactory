@@ -4,7 +4,7 @@ import {
   questionAnchor,
   type PlacedQuestion,
 } from "./question-markers.ts";
-import { toRevisit } from "./scoring.ts";
+import { toRevisit } from "./revisit.ts";
 
 function listedRow(artifactId: string): { title: HTMLAnchorElement; subject: string } {
   const row = document.querySelector<HTMLElement>(

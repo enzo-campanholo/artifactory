@@ -143,6 +143,4 @@ export function summarize(answers: Answer[], questions: Question[]): Summary {
   };
 }
 
-export function toRevisit<Q extends { id: string }>(questions: Q[], marks: Summary["marks"]): Q[] {
-  return questions.filter(({ id }) => marks[id] === "wrong");
-}
+export { toRevisit } from "./revisit.ts";

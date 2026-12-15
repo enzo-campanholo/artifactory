@@ -1,6 +1,7 @@
+import { keepFresh } from "./keep-fresh.ts";
+import { publishNoticeSource } from "./notice-source.ts";
 import type { LibrarySummaries } from "./saved-state.ts";
 import type { Summary } from "./scoring.ts";
-import { keepFresh } from "./state.ts";
 import type { LibraryTransport } from "./transport.ts";
 
 type ForcedOutcome = "load fails" | "signed out" | "library updated";
@@ -105,6 +106,7 @@ export function startLibraryStatuses({
     },
   };
   pageStatuses = statuses;
+  publishNoticeSource(statuses);
   for (const connect of waitingForStatuses.splice(0)) connect(statuses);
   return statuses;
 }

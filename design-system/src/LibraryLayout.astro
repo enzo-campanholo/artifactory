@@ -223,7 +223,7 @@ const publishedOn = (date: Date) => shortDate(date, "en", { timeZone: "UTC" });
 <script>
   import "./library-revisit.ts";
   import { showRowStatuses } from "./library-row-statuses.ts";
-  import { startLibraryPage } from "./page-start.ts";
+  import { startLibraryPage } from "./library-start.ts";
 
   const { buildId = "" } = document.documentElement.dataset;
   const statuses = startLibraryPage({

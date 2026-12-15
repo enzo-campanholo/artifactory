@@ -138,6 +138,8 @@ class ArtifactAttempt extends HTMLElement {
   }
 
   #showNext(store: Store) {
+    const buttons = this.querySelectorAll<HTMLButtonElement>("[data-action=next-question]");
+    if (buttons.length === 0) return;
     const text = this.#labels();
     const next = nextFromReading(store);
     const destination =
@@ -146,7 +148,7 @@ class ArtifactAttempt extends HTMLElement {
         : store.answers.shownAttempt.toRevisit.length === 0
           ? text.end
           : text.revisit;
-    for (const button of this.querySelectorAll<HTMLButtonElement>("[data-action=next-question]")) {
+    for (const button of buttons) {
       const label = button.querySelector("[data-part=next-label]");
       if (label === null) continue;
       const hidden = document.createElement("span");
