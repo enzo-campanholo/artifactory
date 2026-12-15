@@ -1009,9 +1009,9 @@ describe("a repo with published artifacts and drafts, some with questions", () =
     });
   });
 
-  it("keeps every page out of search, caches hashed /_astro/* assets immutably, and lets crawlers see it", async () => {
+  it("keeps every page out of search with one header rule on every path, and lets crawlers see it", async () => {
     expect(await readFile(join(repo.root, "dist/_headers"), "utf8")).toBe(
-      "/*\n  X-Robots-Tag: noindex\n\n/_astro/*\n  Cache-Control: public, max-age=31536000, immutable\n",
+      "/*\n  X-Robots-Tag: noindex\n",
     );
     expect(existsSync(join(repo.root, "dist/robots.txt"))).toBe(false);
   });
