@@ -1,6 +1,6 @@
 # 09: One loading lifecycle for the store and the Library statuses
 
-Status: needs-triage
+Status: ready-for-agent
 Blocked by: None (ticket 07 is resolved)
 
 Source: [the 2026-12-14 survey](../spec.md), deepening candidate 3 (Worth exploring), and stability item S6 through [ticket 07](07-a-test-s-stores-stop-listening-when-it-ends.md). This ticket is the design conversation the spec asked for. The owner picks an option below. Once they have, this ticket gets its checklist and goes to `ready-for-agent`.
@@ -140,6 +140,17 @@ If the owner would rather touch no product code at all, option 1 alone is a soun
 
    I'd pick (a). Nothing trips the hazard today.
 
+## What to build
+
+Option 2 and convention (a), as the owner chose (see the 2026-12-15 decision below).
+
+- [ ] Seam 3, first and in a commit of its own: `library-statuses.test.ts` gets "returning to the Library while the statuses are loading asks the transport for them once", mirroring `store.test.ts:308`. Watch it fail with the statuses' in-flight guard removed, then restore the guard.
+- [ ] One `pageStartQueue<Value>()` helper replaces the three hand-written start queues in `state.ts`, `library-statuses.ts` and `notice-source.ts`. The exported names `whenStoreStarts`, `whenLibraryStatusesStart`, `publishNoticeSource` and `whenNoticeSourceStarts` stay, so no consumer changes.
+- [ ] The helper keeps today's behaviour exactly: waiting consumers connect in the order they asked, and a second start replaces the value without reconnecting consumers already connected.
+- [ ] No built page gains a module request, and every built page's JS bytes, raw and Brotli, are equal or lower than before, compared page by page as `d4dcd2e` did. If the helper would cost a request, it goes into `notice-source.ts` itself.
+- [ ] `docs/agents/test-seams.md` › seam 3 states the convention: a test starts its store or statuses before mounting anything that waits for them, or is alone in its file, because the start queues keep their value in module state that outlives a test's page.
+- [ ] `pnpm check` passes.
+
 ## Comments
 
 ### 2026-12-15: filed
@@ -147,3 +158,7 @@ If the owner would rather touch no product code at all, option 1 alone is a soun
 Filed by a design sub-agent of the orchestrator thread, from a reading of the code at `78ef611`. No product code changed.
 
 **Unresolved:** questions 1 to 3 above, for the owner. They block only this ticket.
+
+### 2026-12-15: the owner's decision
+
+**Approved:** option 2 (option 1's test first, then one start queue for the three) and, for question 3, convention (a), written into `docs/agents/test-seams.md`. The owner answered "2,a" in the orchestrator thread on 2026-12-15. Option 3 isn't approved, and question 2 lapses with it. The checklist is under "What to build", and the status moves to `ready-for-agent`.
