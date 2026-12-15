@@ -1,6 +1,6 @@
 # 10: One reader of rendered HTML for build-time passes
 
-Status: needs-triage
+Status: ready-for-agent
 Blocked by: None
 
 Source: [the 2026-12-14 survey](../spec.md), deepening candidate 4 (Worth exploring), reopened now that the math-font pass (`src/math-font.ts`, [performance ticket 02](../../performance-pass/issues/02-cut-the-math-font-to-the-site-s-formulas.md)) just landed and added another hand-written regex HTML reader. This ticket is the design conversation for the owner to pick an option. Once they have, this ticket gets its checklist and moves to `ready-for-agent`.
@@ -204,6 +204,19 @@ Reasons:
 
    I'd pick **(a)** to keep the first diff focused on Astro/built-HTML passes.
 
+## What to build
+
+Option 3a and scope (a), as the owner chose (see the 2026-12-15 decision below).
+
+- [ ] **Measure first, before any caller moves.** Install `htmlparser2` in `design-system`, write `html-reader.ts`'s `scanHtml` on it, and measure it over every built page of the public build and of the owner's private build (A/B in `/tmp`, as the performance pass did), against today's readers: wall time and peak memory. If it adds more than 0.5 s to the public build, more than 1.5 s to the private build, or more than 200 MB of peak memory to either, stop and report, so the orchestrator can switch to option 2 behind the same interface.
+- [ ] `design-system/src/html-reader.ts` (`scanHtml`, `decodeHtmlEntities`, `applyReplacements`) backed by `htmlparser2`, build-time only.
+- [ ] Build-time question reading moves out of `question-markers.ts` into `question-html.ts`; `questionStartTags`'s attribute-order rule goes. No client bundle changes: every built page's JS files, requests and bytes are byte-identical before and after.
+- [ ] Every build-time and script reader listed under option 2's "What moves" uses the reader, including `src/math-font.ts`, `stepper.ts:77` and `Stage.astro:655`. The other Satteri slot-HTML helpers (`split-at-rule.ts`, `list-items.ts`, `single-choice.ts`, `matching.ts`, `Proof.astro:49`) stay as they are.
+- [ ] Option 1's seam-1 assertions for every path that is silent today, each red on a deliberately broken reader before green.
+- [ ] **The oracle:** `dist/` is byte-identical before and after (build IDs normalised) on the public build and on the owner's private build. Any difference is a finding to explain and fix, not to accept.
+- [ ] Build time and peak memory, before and after, public and private, in the closing comment.
+- [ ] `pnpm check` passes on the closing commit, with `applicability: current`.
+
 ## Comments
 
 ### 2026-12-15: filed
@@ -220,3 +233,7 @@ Two claims above are latent gaps rather than live bugs, checked against `rsa-fro
 - `decodeEntities` in `src/math-font.ts` does decode twice, but the worst case is one spare code point in the math cut, never a missing one.
 
 Option 3a's build time for `htmlparser2` is an estimate, not a measurement. Whichever of 2 or 3 the owner picks, the implementation's oracle is that `dist/` is byte-identical before and after on the public build and on the owner's private build, with the build's time and peak memory measured on both.
+
+### 2026-12-15: the owner's decision
+
+**Approved:** option 3a (one build-time reader backed by `htmlparser2`) and, for question 2, scope (a). The owner accepted the orchestrator's recommendation in the orchestrator thread on 2026-12-15. The recommendation carried a condition: measure first, and fall back to option 2 behind the same interface if the parser's build cost is far above the estimate. That condition is the checklist's first item. The status moves to `ready-for-agent`.
