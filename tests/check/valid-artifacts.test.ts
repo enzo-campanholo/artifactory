@@ -2200,12 +2200,16 @@ describe("a repo of valid artifacts, one renamed twice and back, and two just sc
       for (const path of connections) expect(path, "no rounded bend").not.toContain("S");
     });
 
-    it("sets diagram labels in the frame's face, Archivo, at 500 or 700", async () => {
-      expect(diagramFaces(await builtPage("celula"))).toEqual([
-        "Archivo 500",
-        "Archivo 500 italic",
-        "Archivo 700",
-      ]);
+    it("sets diagram labels in the frame's face, Archivo, at 500 or 700, reusing the page's font", async () => {
+      const page = await builtPage("celula");
+      expect(diagramFaces(page)).toEqual(["Archivo 500 italic"]);
+      expect(page).toContain(
+        "font-family:var(--font-frame);font-stretch:var(--font-stretch-frame);font-weight:var(--font-weight-frame);",
+      );
+      expect(page).toContain(
+        "font-family:var(--font-frame);font-stretch:var(--font-stretch-frame);font-weight:var(--font-weight-frame-strong);",
+      );
+      expect(page).not.toMatch(/font-family:\s*"?d2-[\w-]+-font-(?:regular|bold|semibold)"?/);
     });
 
     it("gives each drawing that uses swatches its hatchings, a Stage's also muted, wiped and both for its marks and hover, which its swatches reach and no other drawing on the page repeats", async () => {
