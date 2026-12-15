@@ -1,6 +1,10 @@
-/* Archivo's latin face is pinned to the frame's axes (wght 500..800, wdth 72..88) with fontTools:
-   `fonttools varLib.instancer archivo-latin-wdth-normal.woff2 wght=500:800 wdth=72:88` (as woff2).
-   Other unicode ranges keep Fontsource's files so no glyph is lost. */
+/* Archivo's latin file drops the widths above 100%, which no stretch token below uses, with
+   fontTools 4.63: `fonttools varLib.instancer archivo-latin-wdth-normal.woff2 wdth=62:100`. Its
+   default master stays, so every glyph's advance and outline up to 100% is Fontsource's own; a
+   cut nearer the tokens moves the default and rounds advances, which can move a line break. Other
+   unicode ranges keep Fontsource's files. Every face keeps Fontsource's descriptors: Chrome joins
+   unicode-range faces into one family only when their weight and stretch descriptors match, and
+   otherwise sets Latin text in a system font. */
 @font-face {
   font-family: "Archivo Variable";
   font-style: normal;
@@ -32,8 +36,8 @@
   font-family: "Archivo Variable";
   font-style: normal;
   font-display: swap;
-  font-weight: 500 800;
-  font-stretch: 72% 88%;
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
   src: url("./fonts/archivo-latin-wdth-normal.woff2") format("woff2-variations");
   unicode-range:
     U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,

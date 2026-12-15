@@ -1,9 +1,10 @@
 @import "temml/dist/Temml-Local.css" layer(temml);
 
 /* Split STIX Two Math across two unicode ranges so standard formulas download the ~104 KB core
-   subset (with its full OpenType MATH table intact, built from @fontsource/stix-two-math with
-   `pyftsubset --layout-features='*' --flavor=woff2`) and rare symbols still fall back to the full
-   font without losing a single glyph. */
+   subset, and rare symbols the full font, without losing a glyph. The core keeps every glyph,
+   stretchy variant and MATH value of its range, built from @fontsource/stix-two-math with fontTools
+   4.63: `pyftsubset stix-two-math-latin-400-normal.woff2 --unicodes=<the range below>
+   --layout-features='*' --flavor=woff2`. */
 @font-face {
   font-family: "STIX Two Math";
   src: url("./fonts/stix-two-math-core.woff2") format("woff2");
