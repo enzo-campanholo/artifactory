@@ -1,6 +1,6 @@
 # 08: The new-artifact date test holds across midnight
 
-Status: ready-for-agent
+Status: claimed
 Blocked by: the faster-checks work in progress (the concurrent rewrite of `tests/check` and the test suites' structure); start once it has landed, on the test where it now lives.
 
 Source: [the 2026-12-14 survey](../spec.md), stability item S7.

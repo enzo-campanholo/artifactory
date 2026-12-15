@@ -1,6 +1,6 @@
 # 06: A build's failures survive another Astro command in the checkout
 
-Status: ready-for-agent
+Status: claimed
 Blocked by: the faster-checks work in progress (the concurrent rewrite of `scripts/check/**`, `scripts/heavy*`, `vitest.config.ts` and the test suites' structure); start once it has landed, and build on what it leaves.
 
 Source: [the 2026-12-14 survey](../spec.md), stability item S3.
