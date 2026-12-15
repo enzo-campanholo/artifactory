@@ -1015,7 +1015,7 @@ describe("a repo whose artifacts break the artifact checks and whose built pages
         expect(run.output.indexOf(qualification)).toBeLessThan(
           run.output.indexOf("pnpm check: astro build"),
         );
-        expect(run.output).toContain(`${qualification}\n\npnpm check: 150 failures\n`);
+        expect(run.output).toContain(`${qualification}\n\npnpm check: 151 failures\n`);
         expect(run.output).toContain("pnpm check: restricted build tsc failed");
         expect(run.output).not.toMatch(
           /pnpm check: (astro check|tsc|ESLint|Prettier|Vitest) (passed|failed)/,
@@ -1305,7 +1305,7 @@ describe("a repo whose artifacts break the artifact checks and whose built pages
           : []),
       ]);
       expect(run.summary[0]).toBe(
-        fullScope ? "pnpm check: 151 failures" : "pnpm check: 150 failures",
+        fullScope ? "pnpm check: 152 failures" : "pnpm check: 151 failures",
       );
     });
   });
