@@ -163,7 +163,7 @@ function stoppingPoint(
 function cloneJson(value: Json): Json {
   if (value === null || typeof value !== "object") return value;
   if (Array.isArray(value)) return value.map(cloneJson);
-  const copy: { [key: string]: Json } = {};
+  const copy: Record<string, Json> = {};
   for (const [key, item] of Object.entries(value)) copy[key] = cloneJson(item);
   return copy;
 }
