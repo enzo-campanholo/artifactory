@@ -64,7 +64,7 @@ Mobile is Slow 4G (1.6 Mbps, 150 ms RTT) and 4× CPU at 393 × 852 @ 3×. First 
 - No sideways scroll from 320 to 1920 px in 20 px steps, at 16 px and 32 px default text (`facts.json`).
 - `facts.json`: status 404; one h1; `header` and `main` landmarks; the link in ink (`rgb(17, 17, 17)` on white, 18.88:1), its cell 44 px high; focus `solid 2px` ink, 3px out; the only font loaded is Archivo's Latin face.
 - Seam 1, `tests/check/library-and-question-manifest.test.ts`, "the 404": the way back in the running head and the heading in both languages with no eye; Portuguese chosen in the head for `pt-BR` and `fr-FR, pt-PT`, English for `en-GB, pt-BR` and `fr-FR`; Archivo the only face declared, its Latin file named, no stylesheet linked. Red on `493c0a7`'s 404 (3 of 4 failing: no way back, `en` for a Portuguese browser, no faces), green after. It replaces "has no eye on the 404".
-- `pnpm check`, full, 0 failures, on the commit that closes this ticket.
+- `pnpm check`, full, 0 failures, on `ee8ebad`, the Prettier fix after the commit that closes this ticket.
 
 **Shared parts.** `tokens.css` and `page.css` are written into the 404 unchanged, and `ArtifactBack.astro` is reused unchanged, so the fix stays inside `NotFoundLayout`.
 
