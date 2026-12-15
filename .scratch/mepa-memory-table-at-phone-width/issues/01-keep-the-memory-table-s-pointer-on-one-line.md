@@ -30,3 +30,11 @@ Design-system work: run it in a local session with impeccable, after `PRODUCT.md
 **Before and after:** `before|after/mepa-memory-1-393.png` (English), `mepa-memory-0-393.png` (pt-BR), `mepa-full-393-{light,dark}.png`.
 
 **Evidence** is local and untracked, in `/home/isolino/.t3/worktrees/artifactory-oss/t3-e12d844b-91aa7fb4fff50175/.look/ui-polish/`: `before/` and `after/` hold the same shots of a build of the commit before this work (`11a8a93`) and of this branch, `pairs/` before-and-after crops, and `probe-*.json` the measurements. The build included 21 throwaway pt-BR placeholder artifacts (19 Library rows, 3 drafts, a public 12-section, 13-question artifact and its draft twin), written by a throwaway script and deleted before the check; none was committed. A pixel diff of every pair, and every changed band was traced to one of this round's tickets.
+
+### 2026-12-14: review fixes
+
+**Finding (independent review, accepted by the orchestrator):** the check read a no-break space as a space only in the last step's cells, not in the table as written. A Stage whose written table keeps `10 kg` together with a no-break space, in a cell no step changes, failed `pnpm check` though both read the same, since a step keeps the written text of a cell it doesn't change.
+
+**Fix:** `writtenResultDifferences` reads both sides through one `reads`, which turns a no-break space into a space, and quotes each cell as it is. Commit `a2630c4`.
+
+**Test:** seam 1, `tests/check/artifact-checks.test.ts` › custom builds › "compares a table as written with the first example's last step as each cell reads, a no-break space as a space". Its fixture, `espacos`, writes `← s` with a space where its step writes a no-break space, `10 kg` with a no-break space that no step changes, and one cell that really differs, so the test expects exactly that one failure line. Against the comparison before the fix it failed with the extra line "the last step leaves `10 kg` … and the table as written has `10 kg`"; with the fix, the 14 custom-build tests pass in both modes.

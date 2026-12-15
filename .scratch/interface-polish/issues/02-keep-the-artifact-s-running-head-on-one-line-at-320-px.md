@@ -33,3 +33,27 @@ The one loss: an artifact of exactly two sections with questions has no folded c
 **Before and after:** `pairs/sample-top-320-light-0-140.png`, `pairs/draft-top-320-0-140.png`, `pairs/pt-visitor-top-320-0-200.png`, `after/stress/stack.png`.
 
 **Evidence** is local and untracked, in `/home/isolino/.t3/worktrees/artifactory-oss/t3-e12d844b-91aa7fb4fff50175/.look/ui-polish/`: `before/` and `after/` hold the same shots of a build of the commit before this work (`11a8a93`) and of this branch, `pairs/` before-and-after crops, and `probe-*.json` the measurements. The build included 21 throwaway pt-BR placeholder artifacts (19 Library rows, 3 drafts, a public 12-section, 13-question artifact and its draft twin), written by a throwaway script and deleted before the check; none was committed. A pixel diff of every pair, and every changed band was traced to one of this round's tickets.
+
+### 2026-12-14: review fixes
+
+**Findings (independent review, accepted by the orchestrator):**
+
+1. At 320 px an artifact of one or two sections with questions lost its section count: it has no folded contents to give it (they need three sections), so "1 seção" or "2 sections" was clipped with nothing showing it.
+2. Where the size clipped, its box still took the width the whole size would want, so the eye sat off-centre between the back link and the questions it showed: 21 px on the sample at 320 px, 33 px on the pt-BR artifact at 360 px (`probe-centre-review-before.json`).
+
+**Fix** (commit `dcfa0a7`):
+
+- `.artifact-size` clips only on an artifact with the folded contents and questions (`data-clips`). An artifact of one or two sections keeps its whole size: where it doesn't fit, it wraps whole under the back link and the eye, as every artifact's did before `938909b`. This replaces the "one loss" in the resolved comment above, and DESIGN.md › Navigation › Running head says so.
+- Where the size clips, the frame's script measures the line it shows and sets `--artifact-size-shown` to that width, as the size's minimum and maximum width on screen, so the size takes only that line and the space either side of the eye is even. It runs again on every resize of the running head and once the fonts load, and clears the width where the whole size fits. Print ignores it and shows the whole size.
+
+**Trade-off left:** at 300 to 340 px a one- or two-section artifact's running head is two lines again (53 px), as before this ticket; the checklist's pages, which all have the folded contents, keep one line. Keeping one line there would need another place for the section count, a choice for the owner if they want it.
+
+**Validation:**
+
+- `probe-centre-review-after.json`, at 300 to 1280 px on the sample, the pt-BR artifact (owner and visitor), its draft and the three short artifacts: every running head that clips is 34 px with the eye centred to the pixel; every short artifact shows its whole size.
+- The script's width is set only where the size clips (`var.mjs` check: none at 393 px, 75 px for "13 questões" at 320 and 360 px).
+- `probe-sweep-review-after.json`: 34 widths on the same pages as before, clean, the running head 34 px throughout, apart from `/catalog/eye/`'s 4 px at 320 px, also there at `11a8a93`. `probe-textzoom-review-after.json` matches the first round's. Print and zoom 200% are pixel-identical.
+
+**Before and after:** `pairs/review-head-sample-320-0-end.png`, `pairs/review-head-pt-360-0-end.png`, `pairs/review-head-pt-320-0-end.png`, `pairs/review-head-one-320-0-end.png`, `pairs/review-head-one-visitor-320-0-end.png`, `pairs/review-head-two-320-0-end.png`, `pairs/review-head-two-en-320-0-end.png`, `pairs/review-draft-top-320-0-60.png`.
+
+Evidence is local and untracked, in `/home/isolino/.t3/worktrees/artifactory-oss/t3-e12d844b-91aa7fb4fff50175/.look/ui-polish/`: `review-before/` (this branch at `a2630c4`, before these fixes) and `review-after/` hold the same 122 shots, `pairs/review-*` before-and-after crops, `pairs/11a8a93-vs-review-*` crops against the commit before this round's work, and `probe-*-review-*.json` the measurements. The builds included 24 throwaway placeholder artifacts, those of the first evidence plus a pt-BR one-section, a pt-BR two-section and an English two-section artifact with questions, deleted before the check and never committed. A pixel diff of every pair: every shot at 393 px and wider is identical, but for the two below and `d2-sample-diagram-393-light`, where only the fixed bottom bar over the crop differs (the full 393 px page is identical).
