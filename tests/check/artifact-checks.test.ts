@@ -440,6 +440,13 @@ const customBuilds = {
       "| --------- | ----: |",
       "| passagens |     2 |",
     ]),
+    ...typedStage("espacos", "[{ a: 48, b: 18 }]", [
+      "| Linha     | Valor |",
+      "| --------- | ----- |",
+      "| topo      | ← s   |",
+      "| peso      | 10\u00a0kg |",
+      "| passagens | 2     |",
+    ]),
     ...typedStage("tipo", "[{ a: 48, b: 18 }]", ["Soma."]),
     ...typedStage("falta", "[{ a: 48, b: 18 }]", ["Soma."]),
     ...typedStage("literal", "[{ a: 48, b: 18 }]", ["Soma."]),
@@ -747,6 +754,19 @@ const customBuilds = {
     "    const cells = ['a', 'b'].map((row, at) => ({ row, column: 'Valor', text: values[at] ?? '' }));",
     "    return [{ say: 'Acaba.', cells: [...cells, { row: 'passagens', column: 'Total', text: String(passes) }] }];",
     "  },",
+    "});",
+  ),
+  "artifacts/construcoes/espacos.build.ts": build(
+    "export default defineBuild<{ a: number; b: number }>({",
+    "  steps: () => [",
+    "    {",
+    "      say: 'Acaba.',",
+    "      cells: [",
+    "        { row: 'topo', column: 'Valor', text: '←\\u00a0s' },",
+    "        { row: 'passagens', column: 'Valor', text: '3' },",
+    "      ],",
+    "    },",
+    "  ],",
     "});",
   ),
   "artifacts/construcoes/tipo.build.ts": build(
@@ -1164,6 +1184,7 @@ describe("a repo whose artifacts break the artifact checks and whose built pages
           "artifacts/construcoes/escrita.build.ts:1:1 error stage-run: with `a = 48, b = 18`, the first example, the last step leaves `0` in the row `b` and the column `Valor`, and the table as written has `12`; write the tables as the first example leaves them (artifact skill: Custom builds)",
           "artifacts/construcoes/escrita.build.ts:1:1 error stage-run: with `a = 48, b = 18`, the first example, the last step leaves `3` in the row `passagens` and the column `Total`, and the table as written has `2`; write the tables as the first example leaves them (artifact skill: Custom builds)",
           "artifacts/construcoes/escrita.build.ts:5:30 error stage-run: with `a = 7, b = 0`, `steps` throws: b é zero (artifact skill: Custom builds)",
+          "artifacts/construcoes/espacos.build.ts:1:1 error stage-run: with `a = 48, b = 18`, the first example, the last step leaves `3` in the row `passagens` and the column `Valor`, and the table as written has `2`; write the tables as the first example leaves them (artifact skill: Custom builds)",
           "artifacts/construcoes/forma.build.ts:1:1 error stage-run: with `A`, `steps` returns something that isn't a list of steps (artifact skill: Custom builds)",
           "artifacts/construcoes/forma.build.ts:1:1 error stage-run: with `B`, step 1 has a `say` that isn't text (artifact skill: Custom builds)",
           "artifacts/construcoes/forma.build.ts:1:1 error stage-run: with `B`, step 1 marks `A` in `parts` with `negrito`, which isn't a mark (artifact skill: Custom builds)",
@@ -1199,6 +1220,16 @@ describe("a repo whose artifacts break the artifact checks and whose built pages
           "artifacts/construcoes/uma-coluna.build.ts:1:1 error stage-run: with `A`, step 1 gives `body` a row of 2 cells (`início`, `48`), but the table has 1 column: give every row one text per column (artifact skill: Custom builds)",
           "artifacts/construcoes/uma-linha.build.ts:1:1 error stage-run: with `A`, step 1 marks the line `2`, which the code doesn't have: it has only line 1 (artifact skill: Custom builds)",
           "artifacts/construcoes/vazia.build.ts:1:1 error stage-run: with `A`, `steps` returns no steps; give it at least one (artifact skill: Custom builds)",
+        ]);
+      });
+
+      it("compares a table as written with the first example's last step as each cell reads, a no-break space as a space", () => {
+        expect(
+          linesFor(run, "stage-run").filter((line) =>
+            line.startsWith("artifacts/construcoes/espacos.build.ts"),
+          ),
+        ).toEqual([
+          "artifacts/construcoes/espacos.build.ts:1:1 error stage-run: with `a = 48, b = 18`, the first example, the last step leaves `3` in the row `passagens` and the column `Valor`, and the table as written has `2`; write the tables as the first example leaves them (artifact skill: Custom builds)",
         ]);
       });
 

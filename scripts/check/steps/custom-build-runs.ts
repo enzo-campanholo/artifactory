@@ -167,13 +167,14 @@ function runStage(root: string, stage: StageOnPage): Promise<Failure[]> {
 
 // With `input`, the content as written is the first example's result, so its tables are what that
 // example's last step leaves in them, row for row, those `body` adds or drops included. A cell is
-// compared as it reads, so a step's no-break space, which keeps `← s` on one line, matches a space.
+// compared as it reads, so a no-break space, as a step writes in `← s` to keep it on one line or a
+// table as written in `10 kg`, matches a space.
+const reads = (text: string) => text.replaceAll("\u00a0", " ");
+
 function writtenResultDifferences(written: Written, last: Shown): string[] {
   const fix = "write the tables as the first example leaves them";
   return written.tables.flatMap(({ columns, rows }, table) => {
-    const lastRows = (last.tables[table] ?? []).map((cells) =>
-      cells.map(({ text }) => text.replaceAll("\u00a0", " ")),
-    );
+    const lastRows = (last.tables[table] ?? []).map((cells) => cells.map(({ text }) => text));
     return Array.from({ length: Math.max(rows.length, lastRows.length) }, (_, row) => {
       const asWritten = rows[row];
       const lastRow = lastRows[row];
@@ -190,7 +191,7 @@ function writtenResultDifferences(written: Written, last: Shown): string[] {
       }
       return asWritten.flatMap((text, column) => {
         const lastText = lastRow[column] ?? "";
-        if (lastText === text) return [];
+        if (reads(lastText) === reads(text)) return [];
         return [
           `the last step leaves \`${lastText}\` in the row \`${asWritten[0] ?? ""}\` and the column \`${columns[column] ?? ""}\`, and the table as written has \`${text}\`; ${fix}`,
         ];
