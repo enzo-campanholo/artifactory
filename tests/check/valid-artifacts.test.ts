@@ -1,6 +1,7 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { inflateSync } from "node:zlib";
+import { fontCharacters } from "@artifactory/design-system/math-font";
 import { parseFrontmatter } from "astro/markdown";
 import { Window } from "happy-dom";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -1940,32 +1941,109 @@ describe("a repo of valid artifacts, one renamed twice and back, and two just sc
       expect(page).toContain("<mtext>área</mtext>");
     });
 
-    it("sets a formula's every character in a STIX Two Math face before the full font, a math alphabet's letters included", async () => {
-      const page = await builtPage("movimento-uniforme");
+    it("cuts STIX Two Math to the site's formulas, keeping stretchy operators and fallbacks for characters outside the cut", async () => {
+      const mathPage = await builtPage("movimento-uniforme");
+      const plainPage = await builtPage("uniform-motion");
+      const libraryPage = await readFile(join(repo.root, "dist/index.html"), "utf8");
       const assets = join(repo.root, "dist/_astro");
-      let css = "";
-      for (const file of await readdir(assets)) {
-        if (file.endsWith(".css")) css += await readFile(join(assets, file), "utf8");
+
+      const linkedCss = async (html: string) => {
+        const hrefs = [
+          ...html.matchAll(/<link[^>]*rel="stylesheet"[^>]*href="(\/_astro\/[^"]+)"/g),
+        ].map(([, href = ""]) => href.slice("/_astro/".length));
+        return (await Promise.all(hrefs.map((file) => readFile(join(assets, file), "utf8")))).join(
+          "\n",
+        );
+      };
+
+      const mathCss = await linkedCss(mathPage);
+      const plainCss = await linkedCss(plainPage);
+      const libraryCss = await linkedCss(libraryPage);
+
+      expect(plainCss).not.toContain("STIX Two Math Site");
+      expect(libraryCss).not.toContain("STIX Two Math Site");
+      expect(mathCss).toContain('math{font-family:"STIX Two Math Site",var(--font-math)}');
+
+      const faces = [...mathCss.matchAll(/@font-face\s*\{[^}]*\}/g)].map(([face]) => face);
+      const familyOf = (face: string) => /font-family:\s*"?([^";]+)"?;/.exec(face)?.[1] ?? "";
+      const rangeOf = (face: string) => {
+        const spans = [
+          ...(/unicode-range:([^;}]+)/.exec(face)?.[1] ?? "").matchAll(
+            /U\+([\da-f?]+)(?:-([\da-f]+))?/gi,
+          ),
+        ].map(([, from = "", to]) =>
+          to === undefined
+            ? [
+                Number.parseInt(from.replaceAll("?", "0"), 16),
+                Number.parseInt(from.replaceAll("?", "F"), 16),
+              ]
+            : [Number.parseInt(from, 16), Number.parseInt(to, 16)],
+        );
+        return (code: number) => spans.some(([from = 0, to = 0]) => code >= from && code <= to);
+      };
+      const fileOf = (face: string) => /url\("?\/_astro\/([^")]+)"?\)/.exec(face)?.[1] ?? "";
+
+      const siteFace = faces.find((face) => familyOf(face) === "STIX Two Math Site");
+      expect(siteFace, "site math @font-face").toBeDefined();
+      const siteFile = fileOf(siteFace ?? "");
+      expect(siteFile).toMatch(/^stix-two-math-site\.[\w-]+\.woff2$/);
+
+      const coreFace = faces.find((face) => familyOf(face) === "STIX Two Math");
+      const siteFont = await readFile(join(assets, siteFile));
+      const coreFont = await readFile(join(assets, fileOf(coreFace ?? "")));
+      expect(siteFont.byteLength).toBeLessThan(coreFont.byteLength);
+
+      const siteRange = rangeOf(siteFace ?? "");
+      const siteChars = fontCharacters(siteFont);
+      // Built formulas (`v_{média} = Δs/Δt`, `área = πr²`, `𝒮`), math-auto italic letters,
+      // stretchy operators not written in any formula, space and autohinter reference letters.
+      for (const symbol of Array.from("𝑣𝑠𝑡𝑟𝜋Δéá𝒮2= ∑∫⨁⟦⏞CHx")) {
+        const code = symbol.codePointAt(0) ?? 0;
+        expect(siteRange(code), `${symbol} in site unicode-range`).toBe(true);
+        expect(siteChars.has(code), `${symbol} in site font cmap`).toBe(true);
       }
-      const full = [...css.matchAll(/@font-face\s*\{[^}]*\}/g)]
-        .map(([face]) => face)
-        .find((face) => /font-family:\s*"?STIX Two Math Full"?;/.test(face));
-      const range = [
-        ...(/unicode-range:([^;}]+)/.exec(full ?? "")?.[1] ?? "").matchAll(
-          /U\+([\da-f]+)(?:-([\da-f]+))?/gi,
-        ),
-      ].map(([, from = "", to = from]) => [Number.parseInt(from, 16), Number.parseInt(to, 16)]);
-      expect(range.length, "the full font's range").toBeGreaterThan(0);
-      const formulas = [...page.matchAll(/<math[\s\S]*?<\/math>/g)].map(([math]) =>
-        math.replace(/<[^>]*>/g, ""),
-      );
-      expect(formulas.join(""), "a script letter in a formula").toContain("𝒮");
-      const inFull = [...new Set(formulas.join(""))].filter((character) => {
-        const code = character.codePointAt(0) ?? 0;
-        return range.some(([from = 0, to = 0]) => code >= from && code <= to);
-      });
-      expect(inFull).toEqual([]);
+
+      // Characters outside the site's formulas, stretchy set and autohinter list stay out of the
+      // cut and remain covered by their fallback faces (`STIX Two Math`, Alphabets and Full).
+      const fallbacks: [string, string][] = [
+        ["⊗", "STIX Two Math"],
+        ["𝔓", "STIX Two Math Alphabets"],
+        ["⬡", "STIX Two Math Full"],
+      ];
+      for (const [symbol, expectedFamily] of fallbacks) {
+        const code = symbol.codePointAt(0) ?? 0;
+        expect(siteRange(code), `${symbol} absent from site unicode-range`).toBe(false);
+        expect(siteChars.has(code), `${symbol} absent from site font cmap`).toBe(false);
+        const matchingFace = faces.find(
+          (face) => familyOf(face) === expectedFamily && rangeOf(face)(code),
+        );
+        expect(matchingFace, `${symbol} covered by ${expectedFamily}`).toBeDefined();
+        const fallbackFont = await readFile(join(assets, fileOf(matchingFace ?? "")));
+        expect(fontCharacters(fallbackFont).has(code), `${symbol} in ${expectedFamily} cmap`).toBe(
+          true,
+        );
+      }
     });
+
+    it(
+      "produces byte-identical math font cuts across repeated builds",
+      async () => {
+        const assets = join(repo.root, "dist/_astro");
+        const findCut = async () => {
+          const file = (await readdir(assets)).find((name) =>
+            /^stix-two-math-site\.[\w-]+\.woff2$/.test(name),
+          );
+          expect(file, "site math font asset").toBeDefined();
+          return { file: file ?? "", bytes: await readFile(join(assets, file ?? "")) };
+        };
+        const first = await findCut();
+        await succeeds(repo.run("pnpm", ["exec", "astro", "build"]));
+        const second = await findCut();
+        expect(second.file).toBe(first.file);
+        expect(Buffer.compare(second.bytes, first.bytes)).toBe(0);
+      },
+      checkTimeout,
+    );
 
     it("writes \\$ as a literal dollar sign", async () => {
       expect(await builtPage("movimento-uniforme")).toContain("e a entrada custa R$ 5.");

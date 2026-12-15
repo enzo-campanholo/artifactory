@@ -1,16 +1,18 @@
 @import "temml/dist/Temml-Local.css" layer(temml);
 
-/* STIX Two Math comes in a core, its math alphabets and the full font, so that standard formulas
-   download only a ~124 KB core and rare symbols the rest, without losing a glyph. The core keeps
-   every glyph, stretchy variant and MATH value of its range, built from @fontsource/stix-two-math
-   with fontTools 4.63:
+/* STIX Two Math comes in a site-wide build cut ("STIX Two Math Site", added by the build for the
+   characters the built site's formulas use plus every stretchy operator and autohinter reference
+   letter), followed by the static core, its math alphabets and the full font as fallbacks by
+   `unicode-range`. In dev, or on a site with no formulas, `--font-math` starts straight at the
+   ~124 KB core. The core keeps every glyph, stretchy variant and MATH value of its range, built
+   from @fontsource/stix-two-math with fontTools 4.63:
    `pyftsubset stix-two-math-latin-400-normal.woff2 --unicodes=<the range below>
    --layout-features='*' --flavor=woff2`.
 
    MathML reads an operator's size variants and constructions from the first font of its family
-   list only, so the core's range takes in every code point that has them (⨁, ⟦, ⏞ and the rest).
-   The full font is a family of its own after the core's: two faces in one family made Chrome lay
-   out every formula again once the core loaded, at about 15 ms a page. */
+   list only, so both the site cut and the core take in every code point that has them (⨁, ⟦, ⏞
+   and the rest). Each fallback is a family of its own: two faces in one family made Chrome lay
+   out every formula again once the first loaded, at about 15 ms a page. */
 @font-face {
   font-family: "STIX Two Math";
   src: url("./fonts/stix-two-math-core.woff2") format("woff2");

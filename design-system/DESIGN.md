@@ -287,7 +287,7 @@ One ink, one ground, one grey for what is unavailable. Light leads; print forces
 **Display Font:** Archivo Variable (the frame; Arial Narrow fallback), condensed with `font-stretch`
 **Body Font:** STIX Two Text Variable (Georgia fallback)
 **Mono Font:** Recursive Variable with `"MONO" 1` (ui-monospace fallback)
-**Math Font:** STIX Two Math, loaded in parts by `math.css`: a core with every glyph and stretchy variant standard formulas use, one file per math alphabet (script, fraktur, double-struck, sans-serif, monospace), and the full font for rarer symbols
+**Math Font:** STIX Two Math, loaded in parts by `math.css`: a build-time site cut of the symbols the built site's formulas use plus every stretchy operator, backed by the static core, one file per math alphabet (script, fraktur, double-struck, sans-serif, monospace), and the full font for rarer symbols
 
 **Character:** The narrow grotesque of a standards body's masthead over the book face of a printed reference, so the frame reads as apparatus and the copy as text; prose and formulas share one hand.
 

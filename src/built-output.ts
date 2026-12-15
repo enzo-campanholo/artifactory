@@ -9,6 +9,7 @@ import { componentRuleFailures } from "./component-rule-failures.ts";
 import { firstPaintFailures, holdFirstPaintForScripts } from "./first-paint.ts";
 import { linkFailures } from "./internal-links.ts";
 import { stampLibraryQuestions } from "./library-questions.ts";
+import { cutMathFont } from "./math-font.ts";
 import { renderBrokenRulesAsMarkers } from "@artifactory/design-system/component-rules";
 import { questionsInBlock } from "@artifactory/design-system/question-markers";
 import type { Question } from "@artifactory/design-system/scoring";
@@ -92,6 +93,7 @@ export function builtOutput(): AstroIntegration {
             writeRedirects(outDir, artifacts),
           ]);
           await stampLibraryQuestions(outDir, site);
+          await cutMathFont(outDir, pages);
           await stampBuildId(root, outDir, pages);
         });
         stopIfAny("in the build");

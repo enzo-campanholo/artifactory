@@ -25,6 +25,7 @@
     "./library-row-statuses-paint": "./src/library-row-statuses-paint.js",
     "./library-start": "./src/library-start.ts",
     "./library-statuses": "./src/library-statuses.ts",
+    "./math-font": "./src/math-font.ts",
     "./machines/mepa": "./src/machines/mepa.ts",
     "./not-found-layout": "./src/NotFoundLayout.astro",
     "./note": "./src/Note.astro",
