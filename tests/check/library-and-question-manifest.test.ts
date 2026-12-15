@@ -901,7 +901,6 @@ describe("a repo with published artifacts and drafts, some with questions", () =
         expect(await themeAppliedInHead(page, "light"), page).toBe("light");
       }
     });
-
   });
 
   describe("the 404", () => {
