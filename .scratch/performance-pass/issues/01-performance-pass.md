@@ -156,7 +156,7 @@ The second verifier's fixes:
 - [x] Built site parsed once in the build; no O(N²) spread in the Worker.
 - [x] No page, public or private, heavier than on `main`.
 - [x] Nothing slower than `main` on any page or profile beyond the flags above.
-- [ ] Full `scripts/heavy pnpm check` on the final HEAD with `applicability: current`.
+- [x] Full `scripts/heavy pnpm check` on the final HEAD with `applicability: current`.
 
 ## Comments
 
@@ -334,3 +334,5 @@ Owner: the continuation implementation session; no delegated agents. Where: `t3/
 **Rebase onto `5c09f33`** (the 37rem prose measure and the Library's filter back between the All artifacts heading and its list, with its scroll-holding handler). The only conflicts were `docs/agents/test-seams.md`'s built-site and first-paint lines, at five commits, each resolved by keeping `main`'s line (its filter wording) and applying that commit's own change (the preload wording, the first-paint line added and taken out, the `immutable` phrase added and taken out). `LibraryLayout.astro` keeps `main`'s filter and handler; this branch changes only its two imports and its preload line there. The Library and drafts, as visitor and as owner, are pixel-identical to `main`.
 
 **Tables** at the top are now against `5c09f33`, with the private build's bytes and a mobile sample of five private artifacts. One flag stands: the mobile artifact owner's layout, +1.8%, explained as far as it goes above.
+
+Full `scripts/heavy pnpm check` on the final HEAD: 0 failures, `applicability: current`. The ticket stays `claimed` for review.
