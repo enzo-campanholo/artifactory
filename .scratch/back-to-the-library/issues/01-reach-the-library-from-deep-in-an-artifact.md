@@ -1,6 +1,6 @@
 # 01: Reach the Library from deep in an artifact
 
-Status: claimed
+Status: resolved
 Blocked by: None (can start immediately)
 
 Design-system work: run it in a local session with impeccable, after `PRODUCT.md` and `DESIGN.md`.
@@ -76,3 +76,11 @@ On `t3/library-desk-way-back`, with the Library's follow-up.
   - **The sample's sheet opened at section 11:** at 393 × 852 every section fits, so the sheet doesn't scroll. At 393 × 667 it scrolls 114 px, and at 320 × 852 29 px. In each, the header stays at the sheet's top, focus is on Fechar and in view, and section 11 is clear of the header (`r2-sheet-*`).
   - **The rail at 1280 px:** `r2-rail-*`.
   - **The end of the page with no way back:** `r2-end-393-light`.
+
+### 2026-12-15: closed
+
+**Result:** the way back is merged into `main`, inside Contents only (`3f6a13b`, `40a74b2`, `473f41d`), with the Library's Desk. Every checklist item is met as the owner directed.
+
+**Validation:**
+- The full `pnpm check` passed with 0 failures on `473f41d` after the rebase, with the check's applicability `current`.
+- The sheet's header found by the review is fixed in `473f41d`.

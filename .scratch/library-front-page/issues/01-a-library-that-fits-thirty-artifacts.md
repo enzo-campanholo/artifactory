@@ -1,6 +1,6 @@
 # 01: A Library that fits thirty artifacts
 
-Status: claimed
+Status: resolved
 Blocked by: None (can start immediately)
 
 Design-system work: run it in a local session with impeccable, after `PRODUCT.md` and `DESIGN.md`.
@@ -72,3 +72,18 @@ On `t3/library-desk-way-back`, with the back-to-the-library follow-up.
 - **Focus test (seam 3):** a new case in `tests/store/library-statuses.test.ts` focuses a painted In progress link, then lets a load that differs arrive, four ways: another row's status changes, another row leaves, another row joins, and the focused row's own status changes. It failed in all four against the redraw (`expected false to be true`: the focused link was no longer in the document) and passes now.
 - **Other tests:** seam 3 passes 51 of 51 cases in the two Library store files, and seam 1's Library file 34 of 34.
 - **Screenshots:** untracked, as `r2-library-*` in `.look/library-desk/shots/`.
+
+### 2026-12-15: closed
+
+**Result:** Desk is merged into `main` (`3f6a13b`, `40a74b2`, `473f41d`) with the way back. Every checklist item is met as the owner and the orchestrator decided.
+
+**Validation:**
+- The full `pnpm check` passed with 0 failures on `473f41d` after the rebase, with the check's applicability `current`.
+- A GPT 6.3 Astra review found two should-fixes: the sheet's header scrolling away, and focus lost when In progress was redrawn. Both were fixed in `473f41d`, with red-then-green tests.
+
+**Unresolved:** with the filter above In progress, a phone's first screen (393 × 852, 31 artifacts, four in progress) shows only the edge of To revisit's heading, at 849 px (it was 733). The owner decides whether to:
+- tighten the filter's gap to `1rem` (about 825 px);
+- move the filter back below the parts; or
+- leave it as is.
+
+Nothing waits on the answer; a change would be a follow-up.
