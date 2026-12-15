@@ -62,3 +62,9 @@ Lines holding a formula count it roughly and run to 96 before, 87 after. At 393 
 **Left as they are:** a figure's one-line caption in condensed Archivo runs to 88 characters, and a note opened under its paragraph below 80rem to 86, at 0.85em across the column as a textbook's footnote runs the full type area. Neither is prose at the body size, so this ticket leaves them; a later ticket can cap them if the owner wants.
 
 **Evidence** is local and untracked, in `.look/prose-measure/` of this worktree: `before/`, `after/`, `graph/`, `final/`, `pairs/` (before and after crops), `try/` (the two candidates), `lines-*.json` and `summary.md` (line lengths), `blocks-before.txt` (the natural widths of wide blocks), `align-*`, `sweep-*`, `pixdiff-*` and `tools/`. The builds included two throwaway placeholder artifacts, a pt-BR and an English one, deleted before the check and never committed.
+
+### 2026-12-15: the owner's decision
+
+**Approved:** the 37rem measure, with wide blocks following the prose. The owner was shown the before-and-after shots at 1440 px and the `beside` trade-off, and agreed in the orchestrator thread. Where a `beside` Stage's drawing and table no longer fit side by side in 37rem, the table goes under the drawing on desktop, as it already does on a tablet. That affects two Stages in one of the owner's artifacts. The other options were rejected:
+- a `beside` Stage wider than the text;
+- keeping 42.5rem.
