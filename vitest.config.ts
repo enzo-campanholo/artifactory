@@ -24,9 +24,10 @@ const renderingConfig: AstroInlineConfig = {
 export default defineConfig({
   test: {
     passWithNoTests: true,
-    // Full-scope fixture checks take turns (tests/check/fixture-repo.ts), so three workers run
-    // lighter unit and artifact-only checks side by side while staying well inside the 4 GB scope.
-    maxWorkers: 3,
+    // Fixture checks run Astro builds, Vite servers and ESLint in separate sibling scopes under
+    // artifactory-heavy.slice. Keeping Vitest on two workers keeps total slice memory comfortably
+    // within the machine's RAM and avoids swap thrashing.
+    maxWorkers: 2,
     projects: [
       {
         test: {

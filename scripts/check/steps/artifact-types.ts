@@ -101,7 +101,9 @@ function analyzeArtifactTypes(root: string): ArtifactTypesAnalysis {
   for (const generated of generatedTypes) {
     const deps = graph.transitive(generated);
     if (deps.unresolved) needsFallback = true;
-    for (const dep of deps.files) inputFiles.add(dep);
+    for (const dep of deps.files) {
+      if (isCode(dep) || dep.endsWith(".mdx")) inputFiles.add(dep);
+    }
   }
 
   for (const absoluteFile of parsed.fileNames) {
@@ -116,7 +118,9 @@ function analyzeArtifactTypes(root: string): ArtifactTypesAnalysis {
       if (graphSet.has(rel)) {
         const deps = graph.transitive(rel);
         if (deps.unresolved) needsFallback = true;
-        for (const dep of deps.files) inputFiles.add(dep);
+        for (const dep of deps.files) {
+          if (isCode(dep) || dep.endsWith(".mdx")) inputFiles.add(dep);
+        }
       } else {
         needsFallback = true;
       }
@@ -134,7 +138,9 @@ function analyzeArtifactTypes(root: string): ArtifactTypesAnalysis {
       if (graphSet.has(rel)) {
         const deps = graph.transitive(rel);
         if (deps.unresolved) needsFallback = true;
-        for (const dep of deps.files) inputFiles.add(dep);
+        for (const dep of deps.files) {
+          if (isCode(dep) || dep.endsWith(".mdx")) inputFiles.add(dep);
+        }
       }
     }
   }
@@ -146,7 +152,9 @@ function analyzeArtifactTypes(root: string): ArtifactTypesAnalysis {
     }
     const deps = graph.transitive(entry);
     if (deps.unresolved) needsFallback = true;
-    for (const dep of deps.files) inputFiles.add(dep);
+    for (const dep of deps.files) {
+      if (isCode(dep) || dep.endsWith(".mdx")) inputFiles.add(dep);
+    }
   }
 
   return {

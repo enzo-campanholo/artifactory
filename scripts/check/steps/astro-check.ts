@@ -79,7 +79,9 @@ function analyzeAstroProgram(root: string): AstroProgramAnalysis {
   for (const generated of generatedTypes) {
     const deps = graph.transitive(generated);
     if (deps.unresolved) needsFallback = true;
-    for (const dep of deps.files) inputFiles.add(dep);
+    for (const dep of deps.files) {
+      if (isCode(dep)) inputFiles.add(dep);
+    }
   }
 
   for (const absoluteFile of parsed.fileNames) {
@@ -94,7 +96,9 @@ function analyzeAstroProgram(root: string): AstroProgramAnalysis {
       if (graphSet.has(rel)) {
         const deps = graph.transitive(rel);
         if (deps.unresolved) needsFallback = true;
-        for (const dep of deps.files) inputFiles.add(dep);
+        for (const dep of deps.files) {
+          if (isCode(dep)) inputFiles.add(dep);
+        }
       } else {
         needsFallback = true;
       }
@@ -113,7 +117,9 @@ function analyzeAstroProgram(root: string): AstroProgramAnalysis {
       if (graphSet.has(rel)) {
         const deps = graph.transitive(rel);
         if (deps.unresolved) needsFallback = true;
-        for (const dep of deps.files) inputFiles.add(dep);
+        for (const dep of deps.files) {
+          if (isCode(dep)) inputFiles.add(dep);
+        }
       }
     }
 
@@ -122,7 +128,9 @@ function analyzeAstroProgram(root: string): AstroProgramAnalysis {
       if (graphSet.has(rel)) {
         const deps = graph.transitive(rel);
         if (deps.unresolved) needsFallback = true;
-        for (const dep of deps.files) inputFiles.add(dep);
+        for (const dep of deps.files) {
+          if (isCode(dep)) inputFiles.add(dep);
+        }
       } else {
         needsFallback = true;
       }
@@ -138,7 +146,9 @@ function analyzeAstroProgram(root: string): AstroProgramAnalysis {
         if (deps.unresolved || deps.files.some((dep) => dep.endsWith(".astro"))) {
           filesToCheck.push(absoluteFile);
           if (deps.unresolved) needsFallback = true;
-          for (const dep of deps.files) inputFiles.add(dep);
+          for (const dep of deps.files) {
+            if (isCode(dep)) inputFiles.add(dep);
+          }
         }
       }
     }

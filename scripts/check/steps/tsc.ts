@@ -85,7 +85,9 @@ function projectInputs(root: string, project: string): string {
       files.add(generated);
       const deps = graph.transitive(generated);
       if (deps.unresolved) return fallback();
-      for (const dep of deps.files) files.add(dep);
+      for (const dep of deps.files) {
+        if (isCode(dep)) files.add(dep);
+      }
     }
   }
 
@@ -95,7 +97,9 @@ function projectInputs(root: string, project: string): string {
     if (!graphSet.has(rel)) return fallback();
     const deps = graph.transitive(rel);
     if (deps.unresolved) return fallback();
-    for (const dep of deps.files) files.add(dep);
+    for (const dep of deps.files) {
+      if (isCode(dep)) files.add(dep);
+    }
   }
 
   return hashRepoFiles(root, [...files], [process.version, project]);
