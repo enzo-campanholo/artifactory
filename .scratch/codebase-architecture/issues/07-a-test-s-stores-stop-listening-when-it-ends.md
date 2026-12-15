@@ -1,6 +1,6 @@
 # 07: A test's stores stop listening when it ends
 
-Status: ready-for-agent
+Status: claimed
 Blocked by: None (the faster-checks work has landed)
 
 Source: [the 2026-12-14 survey](../spec.md), stability item S6.
