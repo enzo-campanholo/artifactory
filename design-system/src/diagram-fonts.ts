@@ -54,12 +54,13 @@ let frame: Set<number> | undefined;
 // for the document, so pointing those rules at the frame tokens drops the duplicate font copies.
 // The page's faces carry fewer characters than D2's, so a diagram with text they don't draw (π, ≈,
 // arrows) keeps D2's faces, which would otherwise fall back to a system font for those. Italic and
-// mono stay embedded because the page doesn't load Archivo italic or D2's code face.
+// mono stay embedded because the page doesn't load Archivo italic or D2's code face. D2's faces
+// carry no kerning, so the frame face sets the labels unkerned, at the widths D2 laid out.
 export function inFrameFont(svg: string): string {
   frame ??= frameCharacters();
   for (const character of textOf(svg)) {
-    const code = character.codePointAt(0) ?? 0;
-    if (!/\s/.test(character) && !frame.has(code)) return svg;
+    // Only the markup's own spacing goes unchecked: the font lacks U+202F, U+3000 and other spaces.
+    if (!/[ \t\r\n]/.test(character) && !frame.has(character.codePointAt(0) ?? 0)) return svg;
   }
   return svg
     .replace(
@@ -69,7 +70,7 @@ export function inFrameFont(svg: string): string {
     .replace(
       /font-family:\s*"d2-[\w-]+-font-(regular|bold|semibold)";/g,
       (_rule, face: string) =>
-        `font-family:var(--font-frame);font-stretch:var(--font-stretch-frame);font-weight:var(--font-weight-${face === "regular" ? "frame" : "frame-strong"});`,
+        `font-family:var(--font-frame);font-stretch:var(--font-stretch-frame);font-weight:var(--font-weight-${face === "regular" ? "frame" : "frame-strong"});font-kerning:none;`,
     );
 }
 
