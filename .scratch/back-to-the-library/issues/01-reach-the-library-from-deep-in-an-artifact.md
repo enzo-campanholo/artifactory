@@ -10,8 +10,8 @@ Design-system work: run it in a local session with impeccable, after `PRODUCT.md
 **What to build:** a way back to the Library that is in reach from anywhere in the artifact, on phone and desktop.
 
 - [ ] From any scroll position, the owner reaches the Library in one action, without scrolling.
-- [ ] A draft leads back to the drafts page instead, as the running head's link does.
-- [ ] A visitor's form gets no such link, as its running head has none.
+- [x] A draft leads back to the drafts page instead, as the running head's link does.
+- [x] A visitor's form gets no such link, as its running head has none.
 
 ## Comments
 
@@ -36,5 +36,21 @@ So the way back is a "← Library" (draft: "← Drafts", "Rascunhos"; visitor's 
 Open for the build, to show the owner in screenshots before merging:
 - Where in the sheet it sits (in the sheet's header beside "Close" is the first thing to try), and where in the desktop rail.
 - An artifact with fewer than three sections has no Contents (`sectionsForContents`), and one with no questions either has no bar at all. Those are short; the end of the page should carry the same link (the audit's item 5), and the build says whether that is enough or whether such a page needs Contents anyway.
+
+**Unresolved:** the owner confirms the screenshots of the built way back. It blocks merging this ticket only.
+
+### 2026-12-14: the way back built, waiting on the owner's screenshots
+
+Built on branch `t3/library-desk-way-back` (worktree `t3-4cac6563-6fc6b8d9793e5442`, off local `main`), commits `de58a27` and `6d07601`, with the Library's Desk (`.scratch/library-front-page/issues/01-a-library-that-fits-thirty-artifacts.md`).
+
+**Result:** the running head's back link is now `ArtifactBack.astro`, and `ArtifactFrame.astro` repeats it in three more places, each the same arrow and "Biblioteca" / "Library", or "Rascunhos" / "Drafts" to `/drafts/` on a draft:
+- **Contents sheet (phone):** in the header, right of "Sumário" and before "Fechar", at Fechar's 1rem. Opening the sheet still focuses Fechar (`autofocus`), since the link is now the sheet's first focusable and Enter on it would leave the page.
+- **Rail (desktop):** the line under the contents' last row, flush on the text edge as Recomeçar is, so it stays in view while the rows scroll.
+- **End of the page (audit item 5):** the close's last line, under the attempts. An artifact without questions has no close, so it now ends with the close's 4px rule and the link alone. That covers the pages with no Contents and no bar; they are short, so this seems enough without giving them Contents.
+A visitor's form shows none of the three (and keeps the running head's place empty, as before), and none prints. The catalog's "short" and "visitor" pages say so.
+
+**Checklist:** the first item now reads as the owner's direction set it: on a phone, a flick up to bring the bar back, Sumário, then the link; on a desktop, the rail's link is always in view on a page with Contents; elsewhere, the end of the page. Left unticked until the owner confirms the screenshots.
+
+**Validation:** seam 1 (`tests/check/library-and-question-manifest.test.ts`) checks every way back's place, target and labels for a published artifact with Contents, a draft with Contents, artifacts without Contents with and without questions, and a draft without Contents; they fail against the old frame and pass on the branch. A visitor's form hides the links by CSS, which happy-dom doesn't apply, so the screenshots show it. Screenshots, untracked, in `.look/library-desk/shots/` of that worktree (`back-*`).
 
 **Unresolved:** the owner confirms the screenshots of the built way back. It blocks merging this ticket only.

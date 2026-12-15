@@ -10,11 +10,11 @@ Design-system work: run it in a local session with impeccable, after `PRODUCT.md
 **What to build:** the variant the owner picks, built properly in `LibraryLayout.astro` for both the Library and the drafts page. Then delete the prototype harness (`src/prototypes/README.md` lists every file).
 
 - [ ] "To revisit" is on the first screen at 393 × 852 and at 1280 × 900 whenever there is something to revisit, with 31 artifacts listed.
-- [ ] Every artifact stays reachable from the Library, and none is grouped by subject.
+- [x] Every artifact stays reachable from the Library, and none is grouped by subject.
 - [ ] The statuses and "To revisit" still paint with the rows from what this device last loaded, and the load corrects them without moving the rows, as DESIGN.md requires.
-- [ ] Every state the prototype shows still holds: empty, one artifact, about thirty, much and nothing to revisit, no attempts, first visit while loading, load failed, signed out, Library updated.
-- [ ] Phone and desktop, light, dark and print; no sideways scroll from 320 px to 1920 px.
-- [ ] DESIGN.md's Navigation › Library and drafts page, and its Layout › Library, describe the new page, and `GLOSSARY.md` names any new concept.
+- [x] Every state the prototype shows still holds: empty, one artifact, about thirty, much and nothing to revisit, no attempts, first visit while loading, load failed, signed out, Library updated.
+- [x] Phone and desktop, light, dark and print; no sideways scroll from 320 px to 1920 px.
+- [x] DESIGN.md's Navigation › Library and drafts page, and its Layout › Library, describe the new page, and `GLOSSARY.md` names any new concept.
 
 ## Comments
 
@@ -36,3 +36,18 @@ The store's Library summaries carry no time of the latest attempt, so no variant
 **Approved:** Desk. The owner, shown the four variants at 393 px, said "either as it is or desk. The other ones are too noisy", so Contents and Finder are out. Desk is built, as "as it is" leaves both reasons for this ticket in place: every artifact as a two-line wall, and To revisit 3,600 px down.
 
 Keep Desk as quiet as the owner liked it: no artifact numbers, no month headings, no find field. Its checklist still holds; To revisit at about 700 px with four artifacts in progress is within the 852 px first screen, and the build checks it at the worst count the store allows on the first screen.
+
+### 2026-12-14: Desk built, waiting on review
+
+Built on branch `t3/library-desk-way-back` (worktree `t3-4cac6563-6fc6b8d9793e5442`, off local `main`), commits `de58a27` and `6d07601`, with `.scratch/back-to-the-library/issues/01-reach-the-library-from-deep-in-an-artifact.md`.
+
+**Result:** `LibraryLayout.astro` draws Desk for the Library and the drafts page: "In progress" (two-line rows, as the old rows were), "To revisit" (the old groups, under a Label heading instead of the Close one), then every artifact as one line under "All artifacts" ("All drafts"), with its status ("Finished" or "N of M"), date and "Public". No numbers, month headings, find field or grouping by subject. The subject filter stays where it was needed before (more than one subject and seven rows or more) and narrows all three parts. `library-row-statuses-paint.js` now paints each line's status and In progress from this device's copy, and `library-row-statuses.ts` corrects both on the load, holding them to one literal as the revisit pair already did. The prototype harness was never on `main`, so there is nothing to delete here; its branch can go once this merges.
+
+**Checklist:**
+- First screen: with 31 artifacts and four in progress, "To revisit" starts at 733 px at 393 × 852 and at 599 px at 1280 × 900. Left unticked: each In progress row is about 115 to 145 px on a phone, so a fifth artifact in progress pushes it below 852 px there (and about an eighth at 1280). See the open question below.
+- The statuses, In progress and To revisit paint from this device's copy before the first paint, and a load that agrees leaves every node in place (seam 3). A load that differs changes In progress or To revisit once, and the list under them moves with them: Desk puts both above the list, so this follows from the pick. DESIGN.md now says so.
+- States captured at 393 px: empty (drafts), one artifact, 31, much and nothing to revisit, no attempts, first visit while loading and once loaded, load failed, signed out, Library updated, kept copy corrected, filtered. No sideways scroll at 320, 393, 1280 or 1920 px, nor at 320 px with 200% text. Print hides In progress and To revisit, so the list prints alone with its statuses.
+
+**Validation:** seam 3 (`tests/store/library-statuses.test.ts`, `library-revisit.test.ts`) and seam 1 (`tests/check/library-and-question-manifest.test.ts`) rewritten for the new markup; 35 of the new cases fail against the old source and all pass on the branch. Screenshots, untracked, in `.look/library-desk/shots/` of that worktree.
+
+**Unresolved:** the owner decides whether To revisit must stay on a phone's first screen with five or more artifacts in progress (a cap on In progress, or To revisit first), or whether Desk's order stands as prototyped. It blocks only ticking the first checklist item.
