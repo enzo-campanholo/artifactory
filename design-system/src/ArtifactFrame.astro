@@ -702,8 +702,9 @@ const unansweredResume = {
         margin-block: 0.875rem 0;
       }
 
+      /* Only the style: the shorthand would also make a step counter, which keeps its line, wrap. */
       :is(p, li):not(.page-close *) {
-        text-wrap: pretty;
+        text-wrap-style: pretty;
       }
 
       > h2 {

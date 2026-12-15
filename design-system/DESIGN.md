@@ -298,7 +298,7 @@ One ink, one ground, one grey for what is unavailable. Light leads; print forces
 - **Label** (700, 0.8125rem, +0.08em, uppercase): the heading of a ruled list ("Sumário", "Suas tentativas") and a note's run-in "Nota" (0.06em).
 - **Code** (400, 0.82em, 1.6): blocks and inline code.
 
-Headings use `text-wrap: balance`. An artifact's paragraphs and list items, in prose, statements, proofs, notes, questions and step captions, use `text-wrap: pretty`, so a lone word stays off the last line where the browser can manage it; the frame, the end of the page, code and tables wrap as they come. Numbers, counts and dates use `tabular-nums`.
+Headings use `text-wrap: balance`. An artifact's paragraphs and list items, in prose, statements, proofs, notes, questions and step captions, use the pretty wrapping style (`text-wrap-style: pretty`), so a lone word stays off the last line where the browser can manage it; the frame, the end of the page, code and tables wrap as they come, and what keeps one line, such as a step counter, still does. Numbers, counts and dates use `tabular-nums`.
 
 ### Named Rules
 **The Frame and Copy Rule.** Archivo sets only the frame, at 500, 600, 700 or 800, never 400, always condensed (88% by default, 80% for titles, 72% for the subject). It never sets prose, prompts, options or what the owner types; those are STIX Two Text, with math in STIX Two Math.
