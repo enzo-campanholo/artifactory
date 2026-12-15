@@ -199,11 +199,14 @@ const machinePages = [{ href: "/catalog/mepa/", label: "MEPA" }];
     }
 
     .catalog-about {
-      max-inline-size: var(--measure);
       margin: var(--space-3) 0 0;
       font-family: var(--font-body);
       font-stretch: normal;
       font-size: var(--font-size-body);
+
+      @media screen {
+        max-inline-size: var(--measure);
+      }
     }
   }
 </style>
