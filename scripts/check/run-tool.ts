@@ -8,11 +8,22 @@ export interface ToolRun {
   output: string;
 }
 
-export function runTool(root: string, tool: string, args: string[]): Promise<ToolRun> {
+export function runTool(
+  root: string,
+  tool: string,
+  args: string[],
+  env: NodeJS.ProcessEnv = {},
+): Promise<ToolRun> {
   return new Promise((resolve, reject) => {
     const child = spawn(join(root, "node_modules/.bin", tool), args, {
       cwd: root,
-      env: { ...process.env, NO_COLOR: "1", FORCE_COLOR: "0", ASTRO_TELEMETRY_DISABLED: "1" },
+      env: {
+        ...process.env,
+        NO_COLOR: "1",
+        FORCE_COLOR: "0",
+        ASTRO_TELEMETRY_DISABLED: "1",
+        ...env,
+      },
     });
     let stdout = "";
     let output = "";

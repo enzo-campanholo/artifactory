@@ -3,7 +3,7 @@ import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { AstroIntegration } from "astro";
 import { readArtifacts, readEntry, type ArtifactSource } from "./artifacts.ts";
-import { buildFailures, startBuild } from "./build-failures.ts";
+import { buildFailures, keepFailuresToThisCommand, startBuild } from "./build-failures.ts";
 import { buildIdFile, stampBuildId } from "./build-id.ts";
 import { componentRuleFailures } from "./component-rule-failures.ts";
 import { firstPaintFailures, holdFirstPaintForScripts } from "./first-paint.ts";
@@ -49,17 +49,20 @@ export function builtOutput(): AstroIntegration {
     hooks: {
       "astro:config:setup": async ({ config, command }) => {
         root = fileURLToPath(config.root);
-        startBuild(root);
-        // `astro dev` and `astro check` run this hook too, and replace nothing the Worker reads.
-        if (command === "build") {
-          renderBrokenRulesAsMarkers();
-          await rm(join(root, manifestFile), { force: true });
-          await rm(join(root, publicPathsFile), { force: true });
-          await rm(join(root, buildIdFile), { force: true });
+        // `astro dev`, `astro check` and `astro sync` run this hook too, and replace nothing the
+        // Worker reads.
+        if (command !== "build") {
+          keepFailuresToThisCommand();
+          return;
         }
+        startBuild(root);
+        renderBrokenRulesAsMarkers();
+        await rm(join(root, manifestFile), { force: true });
+        await rm(join(root, publicPathsFile), { force: true });
+        await rm(join(root, buildIdFile), { force: true });
       },
       "astro:build:generated": async ({ dir, logger }) => {
-        const { report } = buildFailures(root, logger);
+        const { report } = buildFailures(logger);
         const site = await readBuiltSite(root, fileURLToPath(dir));
         const { failures, checked } = componentRuleFailures(site);
         for (const failure of failures) report(failure);
@@ -70,7 +73,7 @@ export function builtOutput(): AstroIntegration {
       },
       // The build ID is stamped last, so the Worker never sees one without its question manifest.
       "astro:build:done": async ({ dir, logger }) => {
-        const { report, whenClean, stopIfAny } = buildFailures(root, logger);
+        const { report, whenClean, stopIfAny } = buildFailures(logger);
         const outDir = fileURLToPath(dir);
         await whenClean(async () => {
           const site = await readBuiltSite(root, outDir);

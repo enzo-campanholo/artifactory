@@ -1,5 +1,16 @@
 import { existsSync } from "node:fs";
-import { chmod, mkdir, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
+import {
+  chmod,
+  mkdir,
+  mkdtemp,
+  readFile,
+  readdir,
+  rename,
+  rm,
+  stat,
+  writeFile,
+} from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -10,6 +21,7 @@ import {
   headCommit,
   succeeds,
   type CheckRun,
+  type CommandRun,
   type FixtureRepo,
 } from "./fixture-repo.ts";
 
@@ -189,6 +201,116 @@ describe("an artifact whose MDX won't compile", () => {
       "pnpm check: 1 failure",
       "artifacts/unclosed-tag/index.mdx:10:1 error build: 10:1: Expected a closing tag for `<div>` (10:1) (mdx-jsx:unexpected-character) (artifact skill: Build failures)",
     ]);
+  });
+});
+
+function motionArtifact(body: string, fields = ["subject: Physics"]): string {
+  return [
+    "---",
+    "id: m0t1on01",
+    "title: Motion",
+    ...fields,
+    "lang: en",
+    "published: 2026-10-15",
+    "---",
+    "",
+    body,
+    "",
+  ].join("\n");
+}
+
+interface BuildAround {
+  build: CommandRun;
+  buildIdWritten: boolean;
+  other: CommandRun;
+}
+
+describe("a build while another Astro command runs in its checkout", () => {
+  let repo: FixtureRepo;
+  let signals: string;
+  let passing: BuildAround;
+  let failing: BuildAround;
+
+  const entry = "artifacts/motion/index.mdx";
+  const astro = () => join(repo.root, "node_modules/.bin/astro");
+
+  // The fixture's build waits once it has generated every page and reported every failure, before
+  // it decides whether it failed, and goes on once the other command has ended.
+  async function buildAround(other: () => Promise<CommandRun>): Promise<BuildAround> {
+    await rm(join(signals, "paused"), { force: true });
+    await rm(join(signals, "resume"), { force: true });
+    const build = repo.run(astro(), ["build"]);
+    const paused = (async () => {
+      while (!existsSync(join(signals, "paused"))) await sleep(50);
+    })();
+    if (await Promise.race([build.then(() => true), paused.then(() => false)])) {
+      throw new Error(`the build ended before it paused:\n${(await build).output}`);
+    }
+    const otherRun = await other().finally(() => writeFile(join(signals, "resume"), ""));
+    return {
+      build: await build,
+      buildIdWritten: existsSync(join(repo.root, "dist-worker/build-id.json")),
+      other: otherRun,
+    };
+  }
+
+  beforeAll(async () => {
+    signals = await mkdtemp(join(tmpdir(), "artifactory-build-pause-"));
+    repo = await createFixtureRepo({
+      [entry]: motionArtifact("Speed is distance divided by time."),
+      "astro.config.ts": [
+        'import { existsSync, writeFileSync } from "node:fs";',
+        'import { setTimeout as sleep } from "node:timers/promises";',
+        'import mdx from "@astrojs/mdx";',
+        'import type { AstroIntegration } from "astro";',
+        'import { defineConfig } from "astro/config";',
+        'import { builtOutput } from "./src/built-output.ts";',
+        'import { richContent } from "./src/rich-content.ts";',
+        "const pause: AstroIntegration = {",
+        '  name: "fixture-pause",',
+        "  hooks: {",
+        '    "astro:build:done": async () => {',
+        `      writeFileSync(${JSON.stringify(join(signals, "paused"))}, "");`,
+        `      while (!existsSync(${JSON.stringify(join(signals, "resume"))})) await sleep(50);`,
+        "    },",
+        "  },",
+        "};",
+        'export default defineConfig({ output: "static", prerenderConflictBehavior: "error", integrations: [pause, builtOutput(), richContent(), mdx()] });',
+        "",
+      ].join("\n"),
+    });
+    passing = await buildAround(async () => {
+      await mkdir(join(repo.root, "artifacts/broken"));
+      await writeFile(join(repo.root, "artifacts/broken/index.mdx"), motionArtifact("Text.", []));
+      const sync = await repo.run(astro(), ["sync"]);
+      await rm(join(repo.root, "artifacts/broken"), { recursive: true });
+      return sync;
+    });
+    await writeFile(join(repo.root, entry), motionArtifact("Speed is $v = d/{t$."));
+    failing = await buildAround(() => repo.run(astro(), ["sync"]));
+  }, checkTimeout);
+
+  afterAll(async () => {
+    await repo.remove();
+    await rm(signals, { recursive: true, force: true });
+  });
+
+  it("keeps another command's failures out of the build", () => {
+    expect(passing.other.exitCode).not.toBe(0);
+    expect(passing.other.output).toContain(
+      "artifacts/broken/index.mdx:1:1 error frontmatter: `subject` is missing (artifact skill: Frontmatter)",
+    );
+    expect(passing.build.exitCode).toBe(0);
+    expect(passing.buildIdWritten).toBe(true);
+  });
+
+  it("keeps the build's failures when another command runs after them", () => {
+    expect(failing.other.exitCode).toBe(0);
+    expect(failing.build.output).toContain(
+      "artifacts/motion/index.mdx:9:19 error math: Temml can't render this math: Expected '}', got 'EOF' (artifact skill: Math)",
+    );
+    expect(failing.build.exitCode).not.toBe(0);
+    expect(failing.buildIdWritten).toBe(false);
   });
 });
 

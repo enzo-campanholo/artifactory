@@ -22,7 +22,7 @@ export function artifactsLoader(): Loader {
     // happen after the first load and fail the usual way.
     async load(context) {
       const root = fileURLToPath(context.config.root);
-      const { report, stopIfAny } = buildFailures(root, context.logger);
+      const { report, stopIfAny } = buildFailures(context.logger);
       await artifactEntries.load({
         ...context,
         async parseData(entry) {

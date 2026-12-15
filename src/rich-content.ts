@@ -16,7 +16,7 @@ export function richContent(): AstroIntegration {
     hooks: {
       "astro:config:setup": ({ config, logger, updateConfig }) => {
         const root = fileURLToPath(config.root);
-        const { report } = buildFailures(root, logger);
+        const { report } = buildFailures(logger);
         updateConfig({
           markdown: {
             processor: satteri({

@@ -2,6 +2,8 @@ import { rm } from "node:fs/promises";
 import { join, relative } from "node:path";
 import {
   contentTypesFile,
+  failureRecordIn,
+  failureRecordVariable,
   readBuildResult,
   type BuildResult,
 } from "../../../src/build-failures.ts";
@@ -17,8 +19,12 @@ interface LogRecord {
 
 export async function build(root: string): Promise<BuildResult> {
   await rm(join(root, contentTypesFile), { force: true });
-  const astroBuild = await runTool(root, "astro", ["build", "--json"]);
-  const { failures, contentSynced, builtOutput } = readBuildResult(root);
+  const failureRecord = failureRecordIn(root);
+  const astroBuild = await runTool(root, "astro", ["build", "--json"], {
+    [failureRecordVariable]: failureRecord,
+  });
+  const { failures, contentSynced, builtOutput } = readBuildResult(root, failureRecord);
+  await rm(failureRecord, { force: true });
   const { records, text } = splitLog(astroBuild.output);
   const unreported =
     astroBuild.exitCode !== 0 && failures.length === 0 ? [failureFromAstroError(root, text)] : [];
