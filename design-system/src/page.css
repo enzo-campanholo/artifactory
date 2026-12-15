@@ -161,14 +161,22 @@
     }
   }
 
+  /* Where the caption's longest word and the arrows can't share the line, as at a large default
+     font on a phone, the arrows wrap under the caption, still on the right, rather than run past
+     the column or squeeze the caption under its own words. */
   .step-controls {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--inset);
 
     > button {
       justify-content: center;
       padding: 0;
+    }
+
+    > .step-where + button {
+      margin-inline-start: auto;
     }
 
     > button > svg {
@@ -184,7 +192,7 @@
     flex: 1;
     align-items: baseline;
     gap: 0.875rem;
-    min-inline-size: 0;
+    min-inline-size: min-content;
 
     > p {
       margin: 0;

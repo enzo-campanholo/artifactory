@@ -181,14 +181,15 @@ const groups = [
     text-transform: uppercase;
   }
 
+  /* A column narrower than the minimum takes one track as wide as itself, not one past its edge. */
   .eye-poses-row {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
     gap: var(--space-4);
   }
 
   .eye-poses-row-alive {
-    grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(19rem, 100%), 1fr));
   }
 
   .eye-pose {
