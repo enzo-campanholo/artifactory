@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { lstatSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
+import ts from "typescript";
 import { atomicJson, readJson } from "../../heavy-state.ts";
 import {
   buildImportGraph,
@@ -20,7 +21,7 @@ interface EslintResult {
 
 type TsProject = "platform" | "worker" | "builds";
 
-const cacheVersion = "v2";
+const cacheVersion = "v3";
 const maxCachedEntries = 2048;
 const ignoredPrefixes = ["dist/", ".astro/", ".claude/", "artifacts/", "sources/", "node_modules/"];
 const lintableExtension = /\.(?:astro|[cm]?[jt]sx?)$/;
@@ -90,14 +91,47 @@ function computeFileKeys(root: string): {
     return hash.digest("hex");
   };
 
-  // Every tsconfig anywhere (including nested ones like tests/worker/tsconfig.json that
-  // projectService picks up as nearest config) feeds the global cache key.
+  const allTsconfigs = tsconfigFilesIn(repoFiles);
+  const nonWorkerTsconfigs = allTsconfigs.filter(
+    (file) => !file.startsWith("worker/") && !file.startsWith("tests/worker/"),
+  );
+  // Every tsconfig anywhere feeds the cache key of every file that can be affected by it. Keep
+  // worker-only tsconfigs (such as `tests/worker/tsconfig.json`) scoped to the worker project when
+  // no non-worker tsconfig extends or references them, so fixture repos without `tests/` still
+  // share the main repo's platform ESLint cache.
+  const workerReferencedOutside = nonWorkerTsconfigs.some((file) => {
+    const parsed = ts.readConfigFile(join(root, file), (path) => ts.sys.readFile(path));
+    if (parsed.error !== undefined) return true;
+    const config = parsed.config as {
+      extends?: string | string[];
+      references?: { path?: string }[];
+    };
+    const refs: string[] = [];
+    if (typeof config.extends === "string") refs.push(config.extends);
+    else if (Array.isArray(config.extends)) refs.push(...config.extends);
+    if (Array.isArray(config.references)) {
+      for (const ref of config.references) {
+        if (typeof ref.path === "string") refs.push(ref.path);
+      }
+    }
+    return refs.some((ref) => /(?:^|\/)worker(?:\/|$)/.test(ref));
+  });
+  const allTsconfigsHash = hashFileList(allTsconfigs);
+  const nonWorkerTsconfigsHash = hashFileList(nonWorkerTsconfigs);
+  const projectTsconfigHash: Record<TsProject, string> = workerReferencedOutside
+    ? { platform: allTsconfigsHash, worker: allTsconfigsHash, builds: allTsconfigsHash }
+    : {
+        platform: nonWorkerTsconfigsHash,
+        worker: allTsconfigsHash,
+        builds: nonWorkerTsconfigsHash,
+      };
+
   const globalHash = createHash("sha256")
     .update(cacheVersion)
     .update("\0")
     .update(process.version)
     .update("\0")
-    .update(hashFileList([...baseGlobalConfigFiles, ...tsconfigFilesIn(repoFiles)]))
+    .update(hashFileList(baseGlobalConfigFiles))
     .digest("hex");
 
   const lintableFiles = repoFiles.filter(
@@ -177,10 +211,16 @@ function computeFileKeys(root: string): {
       project === "platform" && (deps.unresolved || usesAstroTypes(deps.files))
         ? astroAmbientHash
         : "";
+    const tsconfigDigest =
+      deps.unresolved || deps.files.some((dep) => projectOf(dep) === "worker")
+        ? allTsconfigsHash
+        : projectTsconfigHash[project];
     const digest = createHash("sha256")
       .update(globalHash)
       .update("\0")
       .update(project)
+      .update("\0")
+      .update(tsconfigDigest)
       .update("\0")
       .update(ambientHash[project])
       .update("\0")
