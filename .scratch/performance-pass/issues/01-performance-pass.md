@@ -14,107 +14,123 @@ Source: the owner's 2026-12-14 performance pass request (`.scratch/stable-fast-b
   - **Unthrottled:** 1920 × 1080, 1× CPU.
   - **Mobile:** 393 × 852 @ 3×, Slow 4G (1.6 Mbps down / 750 Kbps up / 150 ms RTT), 4× CPU.
 - `scripts/heavy node .look/perf/bytes.ts <base>,<head>` counts each page's requests from the dist files: raw, Brotli 5, gzip 6.
-- `scripts/heavy node .look/perf/verify/pixeldiff.ts --a <base> --b <head>` screenshots every built page (catalog and its pt-BR pages included) and `/does-not-exist`, the artifact as visitor and owner, at 1920 @ 1× and 393 @ 3×, light and dark, reduced motion; it shoots the base twice for the noise floor.
-- `scripts/heavy node .look/perf/verify/fonts.ts <base>,<head> --pages` lists the platform fonts Chromium uses for every text element of every page.
+- `scripts/heavy node .look/perf/verify/pixeldiff.ts --a <base> --b <head>` screenshots every built page (catalog and its pt-BR pages included) and `/does-not-exist`, the artifact, the Library and drafts as visitor and owner, at 1920 @ 1× and 393 @ 3×, light and dark, reduced motion; it shoots the base twice for the noise floor.
+- `scripts/heavy node .look/perf/reverify/d2text.ts --a <base> --b <head> --pages …` measures every D2 label's width and left edge on both builds.
+- `scripts/heavy node .look/perf/exp/mathprobe.ts <base>,<head>` lays out 85 formulas (large and stretchy operators, accents on every math alphabet, 360 symbols) and compares their sizes and pixels.
+- The owner's own artifacts are measured the same way on a private build: the private copy's `main` merged with this repo's `main` (A), and A plus this branch's diff (B), in temporary worktrees removed afterwards. Their names stay out of this repo.
 
-## Baseline vs now (`main` `1603c77` → this branch)
+## Baseline vs now (`main` `5c09f33` → this branch)
 
 ### Bytes to the client (raw / Brotli 5)
 
-| Page             | `1603c77` (requests)  | Now (requests)       | Change raw / Brotli |
+| Page             | `5c09f33` (requests)  | Now (requests)       | Change raw / Brotli |
 | ---------------- | --------------------- | -------------------- | ------------------- |
-| Library          | 193.3K / 144.9K (16)  | 115.8K / 79.3K (11)  | −40.1% / −45.3%     |
-| Drafts           | 185.1K / 142.7K (16)  | 107.6K / 77.1K (11)  | −41.9% / −46.0%     |
-| Artifact owner   | 1062.6K / 777.7K (43) | 717.0K / 446.7K (36) | −32.5% / −42.6%     |
-| Artifact visitor | 1060.2K / 776.7K (40) | 714.6K / 445.7K (33) | −32.6% / −42.6%     |
+| Library          | 193.3K / 144.9K (16)  | 117.0K / 79.5K (11)  | −39.5% / −45.1%     |
+| Drafts           | 185.1K / 142.7K (16)  | 108.8K / 77.3K (11)  | −41.2% / −45.8%     |
+| Artifact owner   | 1062.6K / 777.7K (43) | 718.2K / 446.9K (36) | −32.4% / −42.5%     |
+| Artifact visitor | 1060.3K / 776.7K (40) | 715.8K / 445.9K (33) | −32.5% / −42.6%     |
 | 404              | 136.9K / 126.7K (5)   | 1.3K / 0.6K (2)      | −99.1% / −99.5%     |
+
+**The owner's 31 private artifacts, the Library and drafts** (private build, 33 pages): every page lighter, −16.5% to −55.0% Brotli and −7.7% to −46.2% raw; the three pages with math alphabets −34.6% to −47.8% Brotli. No page is heavier than on `main`.
 
 ### Speed (median of 15 interleaved runs, ms; every change listed has p < 0.05 unless marked)
 
-| Page             | Profile     | First paint (= FCP = LCP) | TTI                         | Load               | Fonts ready        | CLS             |
-| ---------------- | ----------- | ------------------------- | --------------------------- | ------------------ | ------------------ | --------------- |
-| Library          | Mobile      | 684 → 564 (−17.5%)        | 803.5 → 574.4 (−28.5%)      | 1087 → 727 (−33%)  | 1119 → 766 (−31.5%)  | 0.0020 → 0.0020 |
-| Drafts           | Mobile      | 656 → 552 (−16%)          | 803.1 → 561.3 (−30%)        | 1087 → 735 (−32%)  | 1113 → 760 (−32%)  | 0.0001 → 0.0001 |
-| Artifact owner   | Mobile      | 2284 → 1888 (−17%)        | 2069 → 1658 (−20%)          | 4399 → 2828 (−36%) | 4634 → 3070 (−34%) | 0 → 0           |
-| Artifact visitor | Mobile      | 2208 → 1808 (−18%)        | 1995 → 1584 (−21%)          | 4392 → 2830 (−36%) | 4631 → 3068 (−34%) | 0 → 0           |
-| 404              | Mobile      | 612 → 208 (−66%)          | 197.9 → 204.4 (+3.3%, see below) | 498 → 205 (−59%)   | 509 → 209 (−59%)   | 0 → 0           |
-| Library          | Unthrottled | 40 → 36 (−10%)            | 37.3 → 33.7 (−10%)          | 37.9 → 34.2 (−10%) | 47.7 → 44.6 (−7%)  | 0 → 0           |
-| Drafts           | Unthrottled | 36 → 32 (p = 0.19)        | 32.1 → 30.1 (−6%)           | 32.4 → 30.4 (−6%)  | 42.8 → 40.3 (−6%)  | 0 → 0           |
-| Artifact owner   | Unthrottled | 288 → 272 (−6%)           | 216.5 → 201.1 (−7%)         | 266.9 → 257.0 (−4%) | 310.6 → 302.0 (−3%) | 0 → 0          |
-| Artifact visitor | Unthrottled | 260 → 256 (−1.5%)         | 199.9 → 186.2 (−7%)         | 249.0 → 241.5 (−3%) | 292.1 → 283.3 (−3%) | 0 → 0          |
-| 404              | Unthrottled | 24 → 28 (p = 0.09)        | 15.0 → 12.5 (−17%)          | 16.2 → 13.0 (−20%) | 19.6 → 16.4 (−16%) | 0 → 0           |
+| Page             | Profile     | First paint (= FCP = LCP) | TTI                    | Load                | Fonts ready         | CLS             |
+| ---------------- | ----------- | ------------------------- | ---------------------- | ------------------- | ------------------- | --------------- |
+| Library          | Mobile      | 680 → 568 (−16.5%)        | 803.6 → 575.8 (−28%)   | 1087 → 728 (−33%)   | 1119 → 768 (−31%)   | 0.0020 → 0.0020 |
+| Drafts           | Mobile      | 660 → 548 (−17%)          | 804.4 → 562.2 (−30%)   | 1087 → 735 (−32%)   | 1114 → 761 (−32%)   | 0.0001 → 0.0001 |
+| Artifact owner   | Mobile      | 2316 → 1896 (−18%)        | 2096 → 1664 (−21%)     | 4407 → 2834 (−36%)  | 4646 → 3081 (−34%)  | 0 → 0           |
+| Artifact visitor | Mobile      | 2208 → 1808 (−18%)        | 1999 → 1588 (−21%)     | 4396 → 2825 (−36%)  | 4639 → 3066 (−34%)  | 0 → 0           |
+| 404              | Mobile      | 608 → 208 (−66%)          | 198.0 → 195.5 (p = 0.85) | 492 → 197 (−60%)  | 505 → 205 (−59%)    | 0 → 0           |
+| Library          | Unthrottled | 40 → 40 (p = 0.76)        | 36.3 → 34.3 (−5.5%)    | 36.8 → 34.8 (−5%)   | 48.1 → 46.5 (−3%)   | 0 → 0           |
+| Drafts           | Unthrottled | 36 → 32 (p = 0.23)        | 31.7 → 28.8 (−9%)      | 32.0 → 29.1 (−9%)   | 42.6 → 39.1 (−8%)   | 0 → 0           |
+| Artifact owner   | Unthrottled | 284 → 272 (−4%)           | 215.8 → 202.3 (−6%)    | 266.6 → 257.6 (−3%) | 310.2 → 301.4 (−3%) | 0 → 0           |
+| Artifact visitor | Unthrottled | 264 → 260 (−1.5%)         | 201.0 → 184.8 (−8%)    | 249.8 → 238.5 (−5%) | 292.8 → 281.2 (−4%) | 0 → 0           |
+| 404              | Unthrottled | 28 → 32 (p = 0.42)        | 15.0 → 13.0 (−13%)     | 16.3 → 13.4 (−18%)  | 19.6 → 17.9 (−9%)   | 0 → 0           |
 
-**Interaction.** Saving an answer on the artifact: mobile owner 284 → 252 ms (−11%), visitor 159 → 146 ms (−9%); unthrottled owner 77.6 → 61.4 ms (−21%), visitor 54.7 → 45.8 ms (−16%). Its Event Timing duration falls by one or two 8 ms steps on every one. A Stage's first step and the theme eye are equal (p ≥ 0.07).
+**Interaction.** Saving an answer on the artifact: mobile owner 284 → 253 ms (−11%), visitor 160 → 145 ms (−9%); unthrottled owner 67.8 → 61.2 ms (−10%), visitor 53.7 → 46.7 ms (−13%); its Event Timing duration falls by one or two 8 ms steps on each. A Stage's first step and the theme eye are equal (p ≥ 0.10).
 
-**Main-thread work.** CDP task time is lower on every page and profile (−2% to −19%); style time is lower everywhere (−1% to −68%); layout is equal or lower. Long Animation Frames on the mobile artifact: frame time −8% (owner) and −13% (visitor), blocking −2.4% (owner) and −10% (visitor). The full table, with p25–p75, is `.look/perf/verify-fixes/speed-main1603-head2.txt`.
+**Main-thread work.** CDP task time is lower or equal on every page and profile (−1% to −19%); style time lower or equal everywhere. Long Animation Frames on the mobile artifact: frame time −8% (owner) and −12% (visitor), blocking −2% (owner, 25 runs) and −8% (visitor). The full tables are `.look/perf/verify-fixes/speed-main5c0-head3.txt`, `speed-owner-25.txt` and `speed-lib-30b.txt`.
 
-**Two flags, checked.**
+**Private artifacts, mobile** (8 interleaved runs, the three pages with math alphabets and two others): load −30% to −45%, fonts ready −29% to −41%, first paint −13% to −17%, TTI −16% to −23%, CLS equal.
 
-- **404 mobile TTI +6.5 ms** (p = 0.014; the verifier measured p = 0.001). Real, and the cost of first paint 404 ms earlier: the 404 no longer waits for fonts it does not use, so it renders its first frame while it parses, and that frame's work now lands before `DOMContentLoaded`. Load is 293 ms earlier and nothing on the 404 waits for `DOMContentLoaded`.
-- **Long Tasks API sum on the mobile artifact** (owner 1280 → 1329 ms, p = 0.001; visitor p = 0.08). The work is the same; its task boundaries moved. This branch splits one 62–68 ms task off the first long task, and the Long Tasks API counts any task over 50 ms whole. Total blocking time is equal (median 1026 → 1012 ms) and LoAF blocking is lower (median 1277 → 1235 ms), 6 runs each, `.look/perf/verify-fixes/lt-entries-main1603-head2.txt`.
-- The Library's unthrottled script time showed +0.3 ms (p = 0.003) in the 15-run compare; at 30 runs it is equal (6.6 → 6.6 ms, p = 0.88, `.look/perf/verify-fixes/speed-library-30.txt`).
+**Flags, checked.**
+
+- **Layout on the mobile artifact owner: +17.5 ms (+1.8%, p = 0.003, 25 runs); the visitor's is −7.5%.** Both builds lay the page out once and again as each of five fonts arrives (~120 ms each at 4× CPU, `.look/perf/verify-fixes/layout-trace.ts`). The one that differs is the relayout when STIX Two Math arrives: ~106 ms on `main`, for the full font at 4.4 s, and ~119 ms here, for the core at 2.7 s. Pointing the core's face at the full font's file leaves it the same (930 → 919 ms of layout, within the runs' spread), so it is not the cut. It was there before the math alphabets (+1.8%, p = 0.065, on the previous HEAD). Task time on that page is −1% (p = 0.03) and LoAF blocking −2%, so the page does less work in all; layout is the one part that does more. Not found further.
+- **Long Tasks API sum on the mobile artifact** (owner +3.1%, p < 0.001, 25 runs; one private page +5%). The work is the same; its task boundaries moved: this branch splits a 62–68 ms task off the first long task, and the Long Tasks API counts any task over 50 ms whole. Total blocking time is equal (owner 1006 → 996 ms, p = 0.99) and LoAF blocking is lower.
+- **Script time on the drafts page, unthrottled** (+0.3 ms, p = 0.02 in the 15-run compare): equal at 30 runs (5.0 → 5.0 ms, p = 0.56).
 
 ### Build
 
-One build each, not interleaved: `1603c77` 3086 ms, this branch 2963 ms.
+One build each, not interleaved: `5c09f33` 3013 ms, this branch 2834 ms.
 
 ## Commits
 
-Neon's pass (rebased onto `1603c77`):
+Neon's pass (rebased onto `5c09f33`):
 
-1. `d589f4c` `perf(store)`: no `structuredClone` hot path, no redundant question DOM updates. Kept; its skip of unchanged answers narrowed by `c1c6b36`.
-2. `a936d52` `perf(assets)`: WOFF2s no longer inlined in CSS; unused preloads and styles dropped from 404, Library and Drafts. Kept; its `assetsInlineLimit: 0` narrowed to fonts by `77cab5f`.
-3. `8b6dd4a` `perf(fonts)`: instanced Archivo and Recursive, split STIX Two Math. Its Archivo face fell back to the system font and its math split shrank operators; fixed by `6e7e335` and `b2e046c`. Recursive's weight cut fixed by `9b7a8a7`.
-4. `4fd8c3b` `perf(diagrams)`: D2 diagrams use the page's Archivo instead of embedding it. It dropped glyphs the page's Archivo lacks; fixed by `a0ae7d1`.
-5. `ceff7c6` `perf(js)`: Library decoupled from the artifact store, deferred load reflows, lazy Stage builds. Lazy Stage builds reverted by `eef710e`.
-6. `9dd2ad6` `perf(paint)`: Rolldown `codeSplitting` and the Library's HTTP transport split, kept; the `expect` link and inline kept-state painter reverted by `2c13e50`.
-7. `a4b858b` `perf(cache)`: `Cache-Control: immutable` on `/_astro/*`. Reverted by `e6d3414`.
-8. `78e0b56` `perf(build,worker)`: the built site parsed once across hooks, cached attribute regexes, no O(N²) spread in `worker/artifact-state.ts`. Kept.
+1. `32cf98e` `perf(store)`: no `structuredClone` hot path, no redundant question DOM updates. Kept; its skip of unchanged answers narrowed by `4a891f1`.
+2. `59cb791` `perf(assets)`: WOFF2s no longer inlined in CSS; unused preloads and styles dropped from 404, Library and Drafts. Kept; its `assetsInlineLimit: 0` narrowed to fonts by `8e767f8`.
+3. `4318127` `perf(fonts)`: instanced Archivo and Recursive, split STIX Two Math. Its Archivo face fell back to the system font and its math split shrank operators; fixed by `2345fbb` and `3664553`. Recursive's weight cut fixed by `ed1dd01`; math alphabets fixed by `6faa2bf`.
+4. `0f3187d` `perf(diagrams)`: D2 diagrams use the page's Archivo instead of embedding it. It dropped glyphs the page's Archivo lacks (fixed by `5a36a2e`) and turned kerning on (fixed by `78810c2`).
+5. `d4dcd2e` `perf(js)`: Library decoupled from the artifact store, deferred load reflows, lazy Stage builds. Lazy Stage builds reverted by `2ba346d`; a notice's extra copy of the questions fixed by `2b8cfd5`.
+6. `f364161` `perf(paint)`: Rolldown `codeSplitting` and the Library's HTTP transport split, kept; the `expect` link and inline kept-state painter reverted by `2184312`.
+7. `d2c0fe6` `perf(cache)`: `Cache-Control: immutable` on `/_astro/*`. Reverted by `80938be`.
+8. `11011fe` `perf(build,worker)`: the built site parsed once across hooks, cached attribute regexes, no O(N²) spread in `worker/artifact-state.ts`. Kept.
 
-The continuation's fixes:
+The first continuation's fixes:
 
-9. `6657eb7` `fix(lint)`: the ESLint error in `design-system/src/state.ts`; ESLint kept out of `.look/`.
-10. `6e7e335` `fix(fonts)`: Archivo sets the frame again (matching face descriptors), from a cut that keeps every advance.
-11. `2c13e50` `fix(paint)`: an artifact's first paint waits for its scripts again (mobile CLS back to 0, unthrottled TTI and load no longer slower).
-12. `eef710e` `fix(stage)`: a Stage loads its custom build as it connects again (first press 182 ms → 13 ms, mobile).
-13. `b2e046c` `fix(math)`: every stretchy and large operator in the STIX Two Math core; the full font a family of its own (unthrottled layout back to baseline).
+9. `1134f23` `fix(lint)`: the ESLint error in `design-system/src/state.ts`; ESLint kept out of `.look/`.
+10. `2345fbb` `fix(fonts)`: Archivo sets the frame again (matching face descriptors), from a cut that keeps every advance.
+11. `2184312` `fix(paint)`: an artifact's first paint waits for its scripts again (mobile CLS back to 0, unthrottled TTI and load no longer slower).
+12. `2ba346d` `fix(stage)`: a Stage loads its custom build as it connects again (first press 182 ms → 13 ms, mobile).
+13. `3664553` `fix(math)`: every stretchy and large operator in the STIX Two Math core; the full font a family of its own (unthrottled layout back to baseline).
 
-The verifier's fixes:
+The first verifier's fixes:
 
-14. `a0ae7d1` `fix(diagrams)`: a diagram takes the page's Archivo only when the page's Archivo faces draw every character of its labels; otherwise it keeps D2's embedded faces. The coverage comes from the font files: each `--font-frame` face's cmap, read from its WOFF2 by `design-system/src/font-characters.ts`, intersected with the face's `unicode-range`.
-15. `e6d3414` `fix(cache)`: the year-long `immutable` header off `/_astro/*`. Cloudflare applies `_headers` rules to 404 responses too, so a missing hashed asset was cached for a year.
-16. `77cab5f` `fix(build)`: `assetsInlineLimit` keeps only `.woff`/`.woff2` out of inlining; every other small asset is inlined under Vite's default 4 KB as before.
-17. `c1c6b36` `fix(questions)`: a question box skips repainting an unchanged answer only when its controls still show that answer; a control the browser restored over a saved answer gives way at the store's next change, as on `1603c77`.
-18. `9b7a8a7` `fix(fonts)`: Recursive keeps its whole weight axis (300–1000, as its face declares) instead of 400–700. Code reaches 800 (`--font-weight-subject`) and 900 (`strong` in code); advances are identical to Fontsource's at every weight from 300 to 1000, outlines within 1.4/1000 em. +18.1 KB per artifact.
-19. `d645904` `test(questions)`: a narrowing for `tsc` in `c1c6b36`'s test.
-20. `635b8d6` `refactor`: the re-export shims gone (`page-start.ts`, `toRevisit` from `scoring.ts`, `kept-state.ts`, `http-transports.ts`); importers use `artifact-start.ts`, `library-start.ts`, `kept-library.ts`, `http-library-transport.ts` and `revisit.ts`.
+14. `5a36a2e` `fix(diagrams)`: a diagram takes the page's Archivo only when the page's Archivo faces draw every character of its labels; otherwise it keeps D2's embedded faces. The coverage comes from the font files: each `--font-frame` face's cmap, read from its WOFF2 by `design-system/src/font-characters.ts`, intersected with the face's `unicode-range`.
+15. `80938be` `fix(cache)`: the year-long `immutable` header off `/_astro/*`. Cloudflare applies `_headers` rules to 404 responses too, so a missing hashed asset was cached for a year.
+16. `8e767f8` `fix(build)`: `assetsInlineLimit` keeps only `.woff`/`.woff2` out of inlining; every other small asset is inlined under Vite's default 4 KB as before.
+17. `4a891f1` `fix(questions)`: a question box skips repainting an unchanged answer only when its controls still show that answer.
+18. `ed1dd01` `fix(fonts)`: Recursive keeps its whole weight axis (300–1000, as its face declares); advances identical to Fontsource's at every weight, outlines within 1.4/1000 em. +18.1 KB per artifact.
+19. `34b2599` `test(questions)`: a narrowing for `tsc` in `4a891f1`'s test.
+20. `b1dac76` `refactor`: the re-export shims gone; importers use `artifact-start.ts`, `library-start.ts`, `kept-library.ts`, `http-library-transport.ts` and `revisit.ts`.
+
+The second verifier's fixes:
+
+21. `78810c2` `fix(diagrams)`: labels set in the frame face are set with `font-kerning: none`, as D2 measured them (its embedded faces carry no kerning, the page's Archivo does); and only space, tab and newline skip the coverage check, since the page's Archivo lacks U+202F, U+3000 and the other wide spaces JavaScript's `\s` takes in.
+22. `2b8cfd5` `perf(notices)`: the notices read the store's questions, which the store copies on every read, only when the lost answers change, as on `main`.
+23. `6faa2bf` `fix(math)`: the math alphabets the core leaves out (script, fraktur, double-struck, sans-serif, monospace, bold italic, bold and sans Greek; 767 code points) get seven small files in a family of their own, `STIX Two Math Alphabets`, between the core and the full font, and the full font's range no longer takes them. A page with 𝒮 now downloads the core and 22 KB instead of the core and the 394 KB full font. Putting the whole block in the core instead would grow it from 121 to 195 KB on every page with math.
 
 ## Evidence
 
-- **Glyph coverage** (`.look/perf/fonts/*.py`, fontTools 4.63): the Archivo and Recursive cuts keep Fontsource's cmaps (230 and 232 code points). Archivo `wdth=62:100` has no advance difference at any used instance and outlines within 0.27/1000 em; Recursive's `MONO=1` instance keeps every advance at every weight. The STIX Two Math core is exact for every code point of its range (outlines, advances, all 57 MathConstants, constructions, italic correction, top accents), and holds every code point whose glyph has MATH variants, constructions or an extended shape. Everything else goes to the full font. `font-characters.ts` reads the same cmaps as fontTools (230, 232, 1133, 262 and 115 code points).
-- **Fonts in use** (`.look/perf/verify-fixes/fonts-main1603-head2.txt`): every text element on the Library, drafts, the artifact (visitor and owner), the 404 and every catalog page is set in the same platform fonts as on `1603c77`. Only `load-failed` and `started-over` differ, as elements present on one run and absent on the other, as on `1603c77` against itself.
-- **D2 labels, red/green** (`tests/check/valid-artifacts.test.ts`): a fixture diagram labelled `πr² ≈ 28.27 cm²` keeps D2's embedded Archivo (bold and italic) and no `var(--font-frame)`; the Latin-only diagram beside it takes the frame font. Red on `4fd8c3b`'s code (`expected [ 'Archivo 500 italic' ] to deeply equal [ 'Archivo 500 italic', 'Archivo 700' ]`), green after `a0ae7d1`.
-- **Inlining, red/green** (`.look/perf/verify-fixes/inline-probe.sh`, a throwaway 2 × 2 PNG referenced from `tokens.css`): with `assetsInlineLimit: 0` the PNG is emitted as a file (`inline-red.txt`); with `77cab5f` it is inlined in the CSS, and no WOFF2 is inlined, 22 emitted (`inline-green.txt`).
-- **Restored control, red/green** (`tests/store/single-choice.test.ts`, "an option the browser restores over a saved answer gives way to the saved one at the store's next change"): red with `d589f4c`'s skip, green with the skip removed (as on `1603c77`) and after `c1c6b36`.
-- **Math rendering** (`.look/perf/exp/mathprobe.ts`): 69 formulas and 15 rows of 360 symbols match the baseline in size; screenshots differ in 480 of 5,024,400 pixels, sub-pixel anti-aliasing where a row switches font.
-- **Pixel diff** `1603c77` vs now (`.look/perf/verify/pixeldiff/main1603-vs-head2/report.txt`, 112 cases, base shot twice; owner Library and drafts in `main1603-vs-head2-desk/`): 28 identical, among them the Library, drafts (as owner too), 404 and the catalog pages without diagrams or code. Every other case has the same page size and differs only in anti-aliasing of D2 labels set in the page's Archivo and of code in the Recursive instance (crops `crop-*.png` in that folder). Two cases change height (`load-failed` phone light, `started-over` desktop light); those two pages change height from run to run on `1603c77` against itself too.
+- **Glyph coverage** (`.look/perf/fonts/*.py`, fontTools 4.63): the Archivo and Recursive cuts keep Fontsource's cmaps (230 and 232 code points). Archivo `wdth=62:100` has no advance difference at any used instance and outlines within 0.27/1000 em; Recursive's `MONO=1` instance keeps every advance at every weight. The STIX Two Math core is exact for every code point of its range (outlines, advances, all 57 MathConstants, constructions, italic correction, top accents), and holds every code point whose glyph has MATH variants, constructions or an extended shape. The seven alphabet files hold all 767 code points of the block the core lacks, with the full font's advances and glyph boxes. `font-characters.ts` reads the same cmaps as fontTools.
+- **Math alphabets, red/green** (`tests/check/valid-artifacts.test.ts`, "sets a formula's every character in a STIX Two Math face before the full font, a math alphabet's letters included"): a fixture formula with `\mathcal{S}`. Red before `6faa2bf` (`expected [ '𝒮' ] to deeply equal []`: 𝒮 fell in the full font's range), green after.
+- **Math alphabets, rendering** (`mathprobe`, 85 formulas): the alphabet files first set accents a pixel off on script, fraktur, bold italic and sans letters (`accent 𝒜` 13 → 14 px). Chrome's light hinting runs FreeType's autohinter, which measures a font's heights on reference letters (T H E Z O C Q S L U b–k n–s u v x–z); a cut without them is hinted differently. With those letters in each file (outside its `unicode-range`, so never drawn from it), every formula has the same size as on `main` and the screenshot differs from `main`'s in the same 229 sub-pixel pixels as the previous HEAD's.
+- **Math alphabets, private pages**: same platform fonts on every element and same computed size on every math element (279, 262 and 209 elements) as on `main`; every differing pixel inside code or D2 boxes, none in the math.
+- **D2 labels, red/green** (`tests/check/valid-artifacts.test.ts`): a diagram labelled `πr² ≈ 28.27 cm²` keeps D2's embedded faces; so does one labelled `7 nm` with a narrow no-break space (U+202F), red with the `\s` skip (`expected [ 'Archivo 500 italic' ] to deeply equal [ 'Archivo 500 italic', 'Archivo 700' ]`), green after `78810c2`; the Latin-only diagram takes the frame font with `font-kerning:none;`, red before `78810c2`.
+- **D2 label widths** (`d2text.ts`): before `78810c2`, 35 of the sample's and catalog's 199 labels moved by up to 1.98 px against `main`, and 20 of the private diagrams' 132 by up to 2.30 px; after it, none of either moves (max 0.00 px).
+- **Inlining, red/green** (`.look/perf/verify-fixes/inline-probe.sh`): with `assetsInlineLimit: 0` a 2 × 2 PNG is emitted as a file; with `8e767f8` it is inlined, and no WOFF2 is.
+- **Restored control, red/green** (`tests/store/single-choice.test.ts`): red with `32cf98e`'s skip, green with the skip removed (as on `main`) and after `4a891f1`.
+- **Pixel diff** `5c09f33` vs now (`.look/perf/verify/pixeldiff/main5c0-vs-head3/`, 122 cases, base shot twice): 66 identical, among them the Library and drafts (as visitor and as owner with In progress, To revisit and All artifacts showing), the 404, every catalog page at phone width and the catalog pages without diagrams or code at desktop. 28 differ in one to five pixels of one D2 label's first letter; 24 (the artifact and the catalog's intro, `mepa` and `stage`) in code, whose Recursive instance's outlines are within 1.4/1000 em of Fontsource's. Every page has `main`'s height, except `load-failed` and `attempt-switched`, which change height from run to run on `main` itself.
 
 ## Security review
 
 - `worker/index.ts` and `worker/access.ts`: unchanged. `worker/artifact-state.ts`: only the array building changed, to an equivalent loop.
-- `public/_headers`: unchanged from `1603c77` (`X-Robots-Tag: noindex` on every path).
+- `public/_headers`: unchanged from `main` (`X-Robots-Tag: noindex` on every path).
 - No CSP exists in the repo, so none changed.
 - The owner mark and kept state moved into `kept-library.ts` and `artifact-start.ts` with the same reads and writes; `http-library-transport.ts` keeps the `X-Requested-With` header the Worker checks.
 - The D2 coverage check reads only the repo's own font files at build time.
 
 ## Tried and rejected
 
-- **`immutable` on `/_astro/*` through `_headers` (`a4b858b`):** applies to 404 responses too. Owner follow-up below.
+- **The whole math alphabet block in the STIX Two Math core:** 121 → 195 KB on every page with math.
+- **Alphabet files without the autohinter's reference letters:** an accent a pixel off on four alphabets. With all of ASCII instead: 23–36 KB a file for the same result.
+- **`immutable` on `/_astro/*` through `_headers` (`d2c0fe6`):** applies to 404 responses too. Owner follow-up below.
 - **`assetsInlineLimit: 0`:** stopped inlining small images too.
 - **Recursive cut to `wght 400:700`:** the face declares 300–1000 and code uses 800 and 900.
-- **`expect` link and inline kept-state painter (`9dd2ad6`):** first paint ~700 ms earlier on mobile, but CLS 0 → 0.005 (owner) and 0.022 (visitor) as the frame's fonts and `#fitSize` landed after it, and unthrottled TTI and load slower. Chromium 157 holds first paint neither for a `blocking="render"` font preload nor for a module with top-level await (`.look/perf/exp/hold.ts`).
+- **`expect` link and inline kept-state painter (`f364161`):** first paint ~700 ms earlier on mobile, but CLS 0 → 0.005 (owner) and 0.022 (visitor), and unthrottled TTI and load slower. Chromium 157 holds first paint neither for a `blocking="render"` font preload nor for a module with top-level await (`.look/perf/exp/hold.ts`).
 - **`modulepreload` of the artifact's import closure:** −1% first paint. Not worth the markup.
-- **Lazy Stage builds (`ceff7c6`):** a choice Stage's first press 13 → 182 ms.
+- **Lazy Stage builds (`d4dcd2e`):** a choice Stage's first press 13 → 182 ms.
 - **Neon's Archivo cut (`wght 500:800`, `wdth 72:88`):** moves the default master, so advances change by up to 2 units in 66–110 glyphs.
 - **STIX Two Math as two faces of one family:** +13–17% unthrottled layout, because the core's load lays every formula out again.
 - **Preloading the late fonts:** all five, first paint +1050 ms; the italic alone, first paint +190 ms.
@@ -123,22 +139,24 @@ The verifier's fixes:
 
 ## Where the remaining cost goes
 
-- **Library (79.3 KB Brotli):** 62.1 KB is Archivo, the frame's only font; then 7.1 KB JS, 6.0 KB CSS and 3.7 KB HTML. Archivo cannot shrink further without moving its default master (and its advances) or dropping characters a title could use.
-- **Artifact (446 KB Brotli):** 365.7 KB is seven fonts: STIX Two Math core 121 KB, Archivo 62 KB, Recursive 55 KB, STIX Two Text latin-ext 54 KB (for three `ᵉ` in the sample's prose), italic 30 KB, latin 28 KB, greek 15 KB. Then 38.0 KB HTML (D2's embedded faces stay in a diagram whose labels the page's Archivo cannot draw), 27.7 KB JS, 14.2 KB CSS. On mobile, each font that arrives after first paint forces a full relayout (~200 ms at 4× CPU); fonts finish by 3.1 s instead of 4.6 s.
+- **Library (79.5 KB Brotli):** 62.1 KB is Archivo, the frame's only font; then 7.1 KB JS, 6.2 KB CSS and 3.7 KB HTML. Archivo cannot shrink further without moving its default master (and its advances) or dropping characters a title could use.
+- **Artifact (446 KB Brotli):** 365.7 KB is seven fonts: STIX Two Math core 121 KB, Archivo 62 KB, Recursive 55 KB, STIX Two Text latin-ext 54 KB (for three `ᵉ` in the sample's prose), italic 30 KB, latin 28 KB, greek 15 KB. Then 38 KB HTML (D2's embedded faces stay in a diagram whose labels the page's Archivo cannot draw), 27.7 KB JS, 14.4 KB CSS. On mobile, each font that arrives after first paint forces a full relayout (~120 ms at 4× CPU); fonts finish by 3.1 s instead of 4.6 s.
 - **What would go further:** a math core subset at build time from the formulas the site actually has, with the full font behind it. It needs a subsetter in the build and a rule for MathML that the browser renders later, so it is a decision for the owner, not part of this pass.
 - **Owner follow-up, repeat visits:** a year-long `immutable` cache for the hashed `/_astro/*` files, set only on 200 responses (for example by the Worker, which `_headers` cannot do). A repeat visit would then skip every hashed CSS, JS and font file.
+- **Not done, theoretical:** the D2 coverage check takes each character on its own, so a label whose characters each have a glyph but whose combination the page's Archivo would shape differently (a base letter with a combining mark, say) is not caught. No diagram has one.
 
 ## Checklist
 
-- [x] Store: no deep-clone hot path, no per-save redundant DOM work, with mutation-isolation tests; a restored control still gives way to the saved answer.
+- [x] Store: no deep-clone hot path, no per-save redundant DOM work, with mutation-isolation tests; a restored control still gives way to the saved answer; the notices copy the questions only when the lost answers change.
 - [x] No WOFF2 inlined in render-blocking CSS, other small assets inlined as before; no unused CSS or font preloads on 404, Library and Drafts.
-- [x] Smaller fonts with no glyph, advance or MATH loss (Archivo, Recursive, STIX Two Math), checked by script and pixel diff.
-- [x] D2 diagrams without embedded Archivo where the page's Archivo draws every label.
+- [x] Smaller fonts with no glyph, advance or MATH loss (Archivo, Recursive, STIX Two Math and its alphabets), checked by script, `mathprobe` and pixel diff.
+- [x] D2 diagrams without embedded Archivo where the page's Archivo draws every label, unkerned as D2 laid them out.
 - [x] Library and Drafts JS decoupled from the artifact store; no load-time layout thrashing; no re-export shims.
 - [x] Artifact first paint held for its scripts, CLS 0; Rolldown core chunking.
 - [x] Built site parsed once in the build; no O(N²) spread in the Worker.
-- [x] Nothing slower than `1603c77` on any page or profile beyond the two flags above (15 interleaved runs).
-- [x] Full `scripts/heavy pnpm check` on the final HEAD with `applicability: current`.
+- [x] No page, public or private, heavier than on `main`.
+- [x] Nothing slower than `main` on any page or profile beyond the flags above.
+- [ ] Full `scripts/heavy pnpm check` on the final HEAD with `applicability: current`.
 
 ## Comments
 
@@ -302,3 +320,17 @@ Owner: the continuation implementation session; no delegated agents. Where: `t3/
 **Tables** at the top are now against `1603c77`. The Library's unthrottled script-time flag in the first compare was noise (30 runs, p = 0.88).
 
 Full `scripts/heavy pnpm check` on the final HEAD: 0 failures, `applicability: current`. The ticket stays `claimed` for review.
+
+### 2026-12-15: second verifier's fixes
+
+Owner: the continuation implementation session; no delegated agents. Where: `t3/performance-pass`, rebased onto `main` at `5c09f33`.
+
+**Corrections from the second verifier**, fixed in `78810c2`, `2b8cfd5` and `6faa2bf`:
+
+- The tables above at `1603c77` called the D2 differences anti-aliasing. They were not, for labels set in the page's Archivo: its kerning made them up to 2.3 px narrower than D2 laid them out. They are now set unkerned and match `main` to the hundredth of a pixel; what is left is one to five pixels of one label's first letter.
+- Pages whose formulas use a math alphabet (script, fraktur, double-struck, sans-serif, monospace) downloaded both the core and the full STIX Two Math font: three of the owner's artifacts were 8–11% heavier and about 330–350 ms slower to load on mobile than on `main`. They now download the core and one small alphabet file: −35% to −48% Brotli and −30% to −42% load against `main`.
+- The notices copied every question on every store change; and the coverage check let wide spaces the page's Archivo lacks through.
+
+**Rebase onto `5c09f33`** (the 37rem prose measure and the Library's filter back between the All artifacts heading and its list, with its scroll-holding handler). The only conflicts were `docs/agents/test-seams.md`'s built-site and first-paint lines, at five commits, each resolved by keeping `main`'s line (its filter wording) and applying that commit's own change (the preload wording, the first-paint line added and taken out, the `immutable` phrase added and taken out). `LibraryLayout.astro` keeps `main`'s filter and handler; this branch changes only its two imports and its preload line there. The Library and drafts, as visitor and as owner, are pixel-identical to `main`.
+
+**Tables** at the top are now against `5c09f33`, with the private build's bytes and a mobile sample of five private artifacts. One flag stands: the mobile artifact owner's layout, +1.8%, explained as far as it goes above.
