@@ -11,6 +11,7 @@ import { linkFailures } from "./internal-links.ts";
 import { stampLibraryQuestions } from "./library-questions.ts";
 import { cutMathFont } from "./math-font.ts";
 import { renderBrokenRulesAsMarkers } from "@artifactory/design-system/component-rules";
+import { scanHtml } from "@artifactory/design-system/html-reader";
 import { questionsInBlock } from "@artifactory/design-system/question-html";
 import type { Question } from "@artifactory/design-system/scoring";
 import { manifestFile, questionIdFailures, writeQuestionManifest } from "./question-manifest.ts";
@@ -21,7 +22,7 @@ import { statementFailures } from "./statement-failures.ts";
 export interface BuiltPage {
   file: string;
   html: string;
-  tags: Map<string, string>[];
+  tags: ReadonlyMap<string, string>[];
 }
 
 export interface BuiltArtifact {
@@ -140,19 +141,10 @@ async function artifactsOnPage(root: string, page: BuiltPage): Promise<BuiltArti
   ];
 }
 
-// Astro writes attribute values in double quotes and escapes only `&` and `"` in them, so a `>`
-// can sit inside one.
-const startTag = /<[a-z][\w-]*(?:\s+[\w-]+(?:="[^"]*")?)*\s*\/?>/g;
-
-function tagsIn(html: string): Map<string, string>[] {
-  return [...html.matchAll(startTag)].map(([tag]) => attributes(tag));
-}
-
-function attributes(tag: string): Map<string, string> {
-  return new Map(
-    [...tag.matchAll(/\s([\w-]+)="([^"]*)"/g)].map(([, name = "", value = ""]) => [
-      name,
-      value.replaceAll("&quot;", '"').replaceAll("&amp;", "&"),
-    ]),
-  );
+function tagsIn(html: string): ReadonlyMap<string, string>[] {
+  const tags: ReadonlyMap<string, string>[] = [];
+  for (const token of scanHtml(html)) {
+    if (token.kind === "open" || token.kind === "raw") tags.push(token.attributes);
+  }
+  return tags;
 }
