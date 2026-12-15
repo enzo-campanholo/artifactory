@@ -1,4 +1,5 @@
 import { brokenRule } from "./component-rules.ts";
+import { applyReplacements, scanHtml, type Replacement } from "./html-reader.ts";
 import { numberList } from "./number-lists.ts";
 
 // Every stepped part of a stepper names the steps it belongs to in `data-in-steps`, and starts on
@@ -71,14 +72,22 @@ export function steppedFigure(svg: string): {
   };
 }
 
-const codeBlock = /<pre\b/g;
-const wholeCodeBlock = /<pre\b[\s\S]*?<\/pre>/g;
-const markedBlock = /<pre\b[^>]*\sdata-marks\b/;
-const codeLine = /<span class="line(?: [^"]*)?" data-line="(\d+)"/g;
-
 // Each block keeps the marks its fence's `{…}` gave it, which `rich-content.css` already greys.
 export function steppedBlocks(html: string): string[] {
-  const blocks = html.match(wholeCodeBlock) ?? [];
+  const blocks: string[] = [];
+  let openPre: { start: number; depth: number } | undefined;
+  for (const token of scanHtml(html)) {
+    if (openPre !== undefined) {
+      if (token.kind === "close" && token.name === "pre" && token.depth === openPre.depth) {
+        blocks.push(html.slice(openPre.start, token.end + 1));
+        openPre = undefined;
+      }
+      continue;
+    }
+    if (token.kind === "open" && token.name === "pre" && !token.selfClosing) {
+      openPre = { start: token.start, depth: token.depth };
+    }
+  }
   if (blocks.length < 2)
     throw brokenRule(
       "Stepper",
@@ -92,28 +101,48 @@ export function steppedCode(
   html: string,
   lines: string[],
 ): { html: string; linesOfStep: number[][] } {
-  const blocks = html.match(codeBlock)?.length ?? 0;
+  const preTags: { start: number; marked: boolean }[] = [];
+  const shown: { insertAt: number; line: number }[] = [];
+  for (const token of scanHtml(html)) {
+    if (token.kind !== "open") continue;
+    if (token.name === "pre") {
+      preTags.push({ start: token.start, marked: token.attributes.has("data-marks") });
+    } else if (token.name === "span") {
+      const classes = token.attributes.get("class")?.trim().split(/\s+/) ?? [];
+      const line = token.attributes.get("data-line");
+      if (classes.includes("line") && line !== undefined && /^\d+$/.test(line)) {
+        shown.push({ insertAt: token.insertAt, line: Number(line) });
+      }
+    }
+  }
+  const blocks = preTags.length;
   if (blocks > 1)
     throw brokenRule(
       "Stepper",
       `\`lines\` steps through one code block, but it has ${String(blocks)}: keep one block, or take \`lines\` off to show one code block per step`,
     );
-  if (blocks === 0)
+  const [pre] = preTags;
+  if (pre === undefined)
     throw brokenRule("Stepper", "put exactly one fenced code block inside `<Stepper lines>`");
-  if (markedBlock.test(html))
+  if (pre.marked)
     throw brokenRule(
       "Stepper",
       "its code block marks lines with `{…}`, but a one-block Stepper marks them itself, step by step, with `lines`: take `{…}` off the fence",
     );
-  const shown = [...html.matchAll(codeLine)].map(([, line]) => Number(line));
-  const linesOfStep = lines.map((list) => listed(list, shown[0] ?? 1, shown.at(-1) ?? 0, "lines"));
-  return {
-    html: html.replace(codeBlock, "<pre data-marks").replace(codeLine, (lineTag, line: string) => {
+  const linesOfStep = lines.map((list) =>
+    listed(list, shown[0]?.line ?? 1, shown.at(-1)?.line ?? 0, "lines"),
+  );
+  const edits: Replacement[] = [
+    { start: pre.start + 4, end: pre.start + 4, text: " data-marks" },
+    ...shown.map(({ insertAt, line }) => {
       const steps = linesOfStep.flatMap((stepLines, index) =>
-        stepLines.includes(Number(line)) ? [index + 1] : [],
+        stepLines.includes(line) ? [index + 1] : [],
       );
-      return lineTag + inStepsText(steps);
+      return { start: insertAt, end: insertAt, text: inStepsText(steps) };
     }),
+  ];
+  return {
+    html: applyReplacements(html, edits),
     linesOfStep,
   };
 }

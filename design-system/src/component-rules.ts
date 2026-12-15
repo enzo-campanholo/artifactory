@@ -1,4 +1,5 @@
-import { escapedAttribute, unescapedAttribute } from "./html-attributes.ts";
+import { escapedAttribute } from "./html-attributes.ts";
+import { scanHtml } from "./html-reader.ts";
 
 // A component checks its own rules as it renders. In a build, a broken one renders a marker in its
 // place, so the check reports every broken rule in one run, each at its component's tag. Elsewhere,
@@ -65,18 +66,23 @@ export interface ComponentOnPage {
   brokenRule: string | undefined;
 }
 
-// Astro writes attribute values in double quotes and escapes only `&` and `"` in them, and code
-// blocks escape their "<", so only a component's own element or marker matches.
-const instances =
-  /<(?:template data-component-rule="(?<marked>[^"]*)" data-message="(?<message>[^"]*)"|[a-z][\w-]*\s(?:[^>"]|"[^"]*")*?\bdata-component="(?<rendered>[^"]*)")/g;
-
 // Each instance of a component that checks its rules, broken or not, in the page's order.
 export function componentsOnPage(html: string): ComponentOnPage[] {
-  return [...html.matchAll(instances)].map(({ groups = {} }) => {
-    const { marked, message, rendered } = groups;
-    return {
-      module: modules[(marked ?? rendered) as RuledComponent],
-      brokenRule: message === undefined ? undefined : unescapedAttribute(message),
-    };
-  });
+  const found: ComponentOnPage[] = [];
+  for (const token of scanHtml(html)) {
+    if (token.kind !== "open") continue;
+    if (token.name === "template") {
+      const marked = token.attributes.get("data-component-rule");
+      const message = token.attributes.get("data-message");
+      if (marked !== undefined && message !== undefined) {
+        found.push({ module: modules[marked as RuledComponent], brokenRule: message });
+      }
+      continue;
+    }
+    const rendered = token.attributes.get("data-component");
+    if (rendered !== undefined) {
+      found.push({ module: modules[rendered as RuledComponent], brokenRule: undefined });
+    }
+  }
+  return found;
 }

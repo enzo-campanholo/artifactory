@@ -3,7 +3,3 @@
 export function escapedAttribute(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll('"', "&quot;");
 }
-
-export function unescapedAttribute(written: string): string {
-  return written.replaceAll("&quot;", '"').replaceAll("&amp;", "&");
-}

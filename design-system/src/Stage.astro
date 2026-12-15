@@ -6,6 +6,7 @@ import "./figure-colours.css";
 import InlineSvg from "./InlineSvg.astro";
 import StepControls from "./StepControls.astro";
 import { brokenRule, ruledInstance, unlessRuleBroken } from "./component-rules.ts";
+import { scanHtml } from "./html-reader.ts";
 import { drawingParts } from "./inline-svg.ts";
 import { buildModule } from "./stage-builds.ts";
 import { fieldProblem, type Control, type Field } from "./stage-on-page.ts";
@@ -652,7 +653,9 @@ const problems = [
   ...(figure !== undefined && alt === undefined ? ["give `alt` with `figure`"] : []),
   ...(figure === undefined ? [] : swatchProblems(figure, colours, "Stage")),
   ...(beside === true && figure === undefined ? ["set `beside` only with `figure`"] : []),
-  ...(/<pre\b[^>]*\sdata-marks\b/.test(content)
+  ...(scanHtml(content).some(
+    (token) => token.kind === "open" && token.name === "pre" && token.attributes.has("data-marks"),
+  )
     ? [
         "its code block marks lines with `{…}`, but a Stage marks them itself, step by step, with `lines`: take `{…}` off the fence",
       ]
