@@ -1,6 +1,6 @@
 # 10: One reader of rendered HTML for build-time passes
 
-Status: claimed
+Status: resolved
 Blocked by: None
 
 Source: [the 2026-12-14 survey](../spec.md), deepening candidate 4 (Worth exploring), reopened now that the math-font pass (`src/math-font.ts`, [performance ticket 02](../../performance-pass/issues/02-cut-the-math-font-to-the-site-s-formulas.md)) just landed and added another hand-written regex HTML reader. This ticket is the design conversation for the owner to pick an option. Once they have, this ticket gets its checklist and moves to `ready-for-agent`.
@@ -208,14 +208,14 @@ Reasons:
 
 Option 3a and scope (a), as the owner chose (see the 2026-12-15 decision below).
 
-- [ ] **Measure first, before any caller moves.** Install `htmlparser2` in `design-system`, write `html-reader.ts`'s `scanHtml` on it, and measure it over every built page of the public build and of the owner's private build (A/B in `/tmp`, as the performance pass did), against today's readers: wall time and peak memory. If it adds more than 0.5 s to the public build, more than 1.5 s to the private build, or more than 200 MB of peak memory to either, stop and report, so the orchestrator can switch to option 2 behind the same interface.
-- [ ] `design-system/src/html-reader.ts` (`scanHtml`, `decodeHtmlEntities`, `applyReplacements`) backed by `htmlparser2`, build-time only.
-- [ ] Build-time question reading moves out of `question-markers.ts` into `question-html.ts`; `questionStartTags`'s attribute-order rule goes. No client bundle changes: every built page's JS files, requests and bytes are byte-identical before and after.
-- [ ] Every build-time and script reader listed under option 2's "What moves" uses the reader, including `src/math-font.ts`, `stepper.ts:77` and `Stage.astro:655`. The other Satteri slot-HTML helpers (`split-at-rule.ts`, `list-items.ts`, `single-choice.ts`, `matching.ts`, `Proof.astro:49`) stay as they are.
-- [ ] Option 1's seam-1 assertions for every path that is silent today, each red on a deliberately broken reader before green.
-- [ ] **The oracle:** `dist/` is byte-identical before and after (build IDs normalised) on the public build and on the owner's private build. Any difference is a finding to explain and fix, not to accept.
-- [ ] Build time and peak memory, before and after, public and private, in the closing comment.
-- [ ] `pnpm check` passes on the closing commit, with `applicability: current`.
+- [x] **Measure first, before any caller moves.** Install `htmlparser2` in `design-system`, write `html-reader.ts`'s `scanHtml` on it, and measure it over every built page of the public build and of the owner's private build (A/B in `/tmp`, as the performance pass did), against today's readers: wall time and peak memory. If it adds more than 0.5 s to the public build, more than 1.5 s to the private build, or more than 200 MB of peak memory to either, stop and report, so the orchestrator can switch to option 2 behind the same interface.
+- [x] `design-system/src/html-reader.ts` (`scanHtml`, `decodeHtmlEntities`, `applyReplacements`) backed by `htmlparser2`, build-time only.
+- [x] Build-time question reading moves out of `question-markers.ts` into `question-html.ts`; `questionStartTags`'s attribute-order rule goes. No client bundle changes: every built page's JS files, requests and bytes are byte-identical before and after.
+- [x] Every build-time and script reader listed under option 2's "What moves" uses the reader, including `src/math-font.ts`, `stepper.ts:77` and `Stage.astro:655`. The other Satteri slot-HTML helpers (`split-at-rule.ts`, `list-items.ts`, `single-choice.ts`, `matching.ts`, `Proof.astro:49`) stay as they are.
+- [x] Option 1's seam-1 assertions for every path that is silent today, each red on a deliberately broken reader before green.
+- [x] **The oracle:** `dist/` is byte-identical before and after (build IDs normalised) on the public build and on the owner's private build. Any difference is a finding to explain and fix, not to accept.
+- [x] Build time and peak memory, before and after, public and private, in the closing comment.
+- [x] `pnpm check` passes on the closing commit, with `applicability: current`.
 
 ## Comments
 
@@ -237,3 +237,62 @@ Option 3a's build time for `htmlparser2` is an estimate, not a measurement. Whic
 ### 2026-12-15: the owner's decision
 
 **Approved:** option 3a (one build-time reader backed by `htmlparser2`) and, for question 2, scope (a). The owner accepted the orchestrator's recommendation in the orchestrator thread on 2026-12-15. The recommendation carried a condition: measure first, and fall back to option 2 behind the same interface if the parser's build cost is far above the estimate. That condition is the checklist's first item. The status moves to `ready-for-agent`.
+
+### 2026-12-15: resolved
+
+Implemented option 3a (`htmlparser2@12.0.0`, MIT, in `design-system/package.json`) and scope (a) on branch `t3/one-html-reader` from `0947dd6`.
+
+**Commits:**
+
+- `ba5761b` ticket: claim 10, one reader of rendered HTML for build-time passes
+- `bad7091` feat(html-reader): add htmlparser2-backed reader and split build-time question reading
+- `b08e8ef` refactor(html-reader): migrate page-numbers and statements off html-tags
+- `e2ad736` refactor(html-reader): migrate plain-text, artifact-outline and ArtifactFrame
+- `76221aa` refactor(html-reader): migrate component-rules, stepper and Stage
+- `ffb82fc` refactor(html-reader): migrate built-output tag scanning to html-reader
+- `be09446` refactor(html-reader): migrate first-paint and build-id to html-reader
+- `1516742` refactor(html-reader): migrate math-font formula scanning to html-reader
+- `4c18630` refactor(html-reader): migrate look, verify-browser and html-validate to html-reader
+- `d77afa1` test(check): cover previously silent HTML reader paths at seam 1
+- `8911077` perf(html-reader): stream chunks for early exit and reuse per-page tokens in build
+- closing commit on this ticket
+
+**What changed:**
+
+- Added `design-system/src/html-reader.ts` (`scanHtml`, `decodeHtmlEntities`, `applyReplacements`, `tokensOf`) backed by `htmlparser2@12.0.0`, streaming chunks incrementally so early-exit callers (`build-id`, `look`, `html-validate`, `firstSectionOffset`, `withRunInLabel`) parse only the leading prefix.
+- Split build-time question reading (`readQuestions`, `questionOnTag`, `questionsInBlock`, `placedQuestionsInBlock`, `libraryQuestionsInBlock`) out of `design-system/src/question-markers.ts` into `design-system/src/question-html.ts`, removing `questionStartTags`'s spread-first attribute-order coupling with zero change to any client bundle.
+- Migrated all build-time and script HTML readers listed in scope (a) (`page-numbers.ts`, `statements.ts`, `statement-failures.ts`, `plain-text.ts`, `artifact-outline.ts`, `ArtifactFrame.astro`, `component-rules.ts`, `stepper.ts`, `Stage.astro`, `src/built-output.ts`, `src/component-rule-failures.ts`, `src/library-questions.ts`, `src/first-paint.ts`, `src/build-id.ts`, `src/math-font.ts`, `scripts/look.ts`, `scripts/verify-browser.ts`, `scripts/check/steps/html-validate.ts`), removed `design-system/src/html-tags.ts` and `unescapedAttribute` from `html-attributes.ts`, and made `scripts/look.ts` fail loudly when `<html lang>` is missing or invalid. Left the other Satteri slot-HTML helpers (`split-at-rule.ts`, `list-items.ts`, `single-choice.ts`, `matching.ts`, `Proof.astro`) untouched per scope (a).
+- Reused each page's single token scan across `built-output.ts` (`tags`, `components`, `questions`, `placedQuestions`, `statements`, `firstPaint`) and combined `outline`'s heading and question scan into one pass so the full build stays well within the time and memory thresholds.
+
+**Measure-first parser benchmark (before migrating callers):**
+
+| Built site | Old `html-tags.ts` | Old `math-font.ts` | Old `built-output.ts` `tagsIn` | New `scanHtml` (streaming) | New `scanHtml` → `tagsIn` |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Public (25 pages, 1.70 MiB, 25,669 open + 431 raw tags) | 10.9 ms (97.7 MB RSS) | 2.8 ms (97.7 MB RSS) | 30.1 ms (148.2 MB RSS) | 33.7 ms (153.8 MB RSS) | 36.8 ms (163.5 MB RSS) |
+| Private (55 pages, 7.39 MiB, 103,711 open + 1,017 raw tags) | 44.6 ms (147.5 MB RSS) | 6.2 ms (147.5 MB RSS) | 157.8 ms (270.0 MB RSS) | 153.8 ms (272.7 MB RSS) | 186.4 ms (354.5 MB RSS) |
+
+Sanity errors on offsets/invariants across all 25 public and 55 private pages: 0.
+
+**Byte-identical oracle (`dist/` with random `data-build-id` UUID normalized, plus `dist-worker/question-manifest.json` and `dist-worker/public-paths.json`):**
+
+- Public (`0947dd6` → `8911077`): **0 diffs**, 107/107 files, 25 HTML pages, 42 JS files, `shared-core.CuwKsf2y.js` = 2,716 B (unchanged hash, bytes and per-page JS requests/bytes).
+- Private A/B (detached temporary worktrees removed afterwards; private repo untouched): **0 diffs**, 146/146 files, 55 HTML pages, 52 JS files, `shared-core.CuwKsf2y.js` = 2,716 B (unchanged hash, bytes and per-page JS requests/bytes).
+
+**Build time and peak memory before and after (3× interleaved warm `astro build`, median / max):**
+
+| Build | Metric | Before (`0947dd6`) | After (`8911077`) | Delta | Threshold |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Public (25 pages) | Wall time (median) | 3,327 ms | 3,643 ms | +316 ms (+0.32 s) | ≤ +0.5 s |
+| Public (25 pages) | Peak RSS (median / max) | 798.9 / 802.8 MB | 802.4 / 815.2 MB | +3.5 MB (+12.4 MB max) | ≤ +200 MB |
+| Private (55 pages) | Wall time (median) | 10,887 ms | 11,857 ms | +970 ms (+0.97 s) | ≤ +1.5 s |
+| Private (55 pages) | Peak RSS (median / max) | 954.3 / 962.0 MB | 962.6 / 965.8 MB | +8.3 MB (+3.8 MB max) | ≤ +200 MB |
+
+**Seam-1 assertions (all verified RED on deliberately broken readers before GREEN):**
+
+- `.artifact-fold` placed between lede and first `<h2>` (`tests/check/library-and-question-manifest.test.ts`): RED when `firstSectionOffset` returns `undefined`, GREEN on fix.
+- `.artifact-section-link` plain-text `aria-label` on a math heading (`tests/check/library-and-question-manifest.test.ts`): RED when `plainText` returns `""`, GREEN on fix.
+- Links inside `<h2>` stripped from contents titles (`tests/check/library-and-question-manifest.test.ts`): RED when `stripLinks` is a no-op, GREEN on fix.
+- `id` and `href` checked on tags carrying `xmlns:xlink` (`tests/check/valid-artifacts.test.ts` and `tests/check/artifact-failures.test.ts`): RED when `tagsIn` skips `xmlns:xlink` tags, GREEN on fix.
+- Entity inside `<mi>` (`<mi>&lt;</mi>`) decoded for the site math-font cut (`tests/check/valid-artifacts.test.ts`): RED when `scanMathOnPage` reads raw instead of decoded text, GREEN on fix.
+
+**Validation:** full `scripts/heavy pnpm check` run on the closing commit with 0 failures and `check.applicability: current`.
