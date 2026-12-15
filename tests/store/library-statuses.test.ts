@@ -222,6 +222,35 @@ test.each([
   });
 });
 
+test("returning to the Library while the statuses are loading asks the transport for them once", async () => {
+  const transport = libraryTransport();
+  let loads = 0;
+  const statuses = startLibraryStatuses({
+    buildId,
+    transport: {
+      load() {
+        loads += 1;
+        return transport.load();
+      },
+    },
+  });
+  await loaded(statuses);
+  const reloaded = new Promise<void>((resolve) => {
+    const stop = statuses.subscribe(() => {
+      stop();
+      resolve();
+    });
+  });
+
+  document.dispatchEvent(new Event("visibilitychange"));
+  document.dispatchEvent(new Event("visibilitychange"));
+  window.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }));
+  await reloaded;
+  document.dispatchEvent(new Event("visibilitychange"));
+
+  expect(loads).toBe(3);
+});
+
 test("a failed reload keeps the statuses already shown, without a notice", async () => {
   const transport = libraryTransport();
   const statuses = startLibraryStatuses({ buildId, transport });
