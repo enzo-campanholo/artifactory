@@ -211,3 +211,12 @@ Reasons:
 Filed by a design sub-agent of the orchestrator thread, from a reading and measurement of the code at `88c57f3`. No product code changed.
 
 **Unresolved:** questions 1 and 2 above, for the owner. They block only this ticket.
+
+### 2026-12-15: the orchestrator's reading
+
+Two claims above are latent gaps rather than live bugs, checked against `rsa-from-scratch`'s built page at `88c57f3`:
+
+- The six D2 `<svg … xmlns:xlink="…">` root tags `startTag` drops carry no `id`, `href` or `src`, and the page has no `xlink:href`, so the link and target checks lose nothing today. The gap is real for a future tag that has both a colon attribute and a link or target.
+- `decodeEntities` in `src/math-font.ts` does decode twice, but the worst case is one spare code point in the math cut, never a missing one.
+
+Option 3a's build time for `htmlparser2` is an estimate, not a measurement. Whichever of 2 or 3 the owner picks, the implementation's oracle is that `dist/` is byte-identical before and after on the public build and on the owner's private build, with the build's time and peak memory measured on both.
