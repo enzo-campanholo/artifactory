@@ -58,6 +58,10 @@ const size = [
   ...(headed.length > 0 ? [sectionCount] : []),
   ...(hasQuestions ? [questionCount] : []),
 ];
+// The size may break only after a " · ", so where the running head can't hold all of it, the
+// count before goes onto a line `.artifact-size` clips.
+const sizeLine = (parts: string[]) =>
+  parts.map((part) => part.replaceAll(" ", "\u00a0")).join("\u00a0· ");
 // `published` is midnight UTC, so formatting it in any other time zone can show the day before.
 const publishedIn = (locale: string) => shortDate(published, locale, { timeZone: "UTC" });
 // Before its script runs, the page reads as it does with nothing answered.
@@ -97,8 +101,8 @@ const unansweredResume = {
       {size.length > 0 && (
         <p class="artifact-size">
           <Bilingual
-            en={size.map(({ en }) => en).join(" · ")}
-            pt={size.map(({ pt }) => pt).join(" · ")}
+            en={sizeLine(size.map(({ en }) => en))}
+            pt={sizeLine(size.map(({ pt }) => pt))}
           />
         </p>
       )}
@@ -388,10 +392,9 @@ const unansweredResume = {
     .artifact-running-head {
       position: relative;
       display: flex;
-      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 0 var(--space-3);
+      gap: var(--space-3);
       border-block-end: var(--rule-heavy) solid var(--color-text);
       font-size: var(--font-size-frame-small);
       line-height: var(--line-height-frame);
@@ -423,8 +426,17 @@ const unansweredResume = {
       }
     }
 
+    /* The running head keeps one line: where it is too narrow for the whole size, as at 320 px,
+       the size wraps after its " · ", shows its last line, the questions, and clips the sections,
+       which the folded contents under it give. Screen readers and print still have all of it. */
     .artifact-size {
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      block-size: 1lh;
+      overflow: clip;
       font-variant-numeric: tabular-nums;
+      text-align: end;
     }
 
     .artifact-ident {
