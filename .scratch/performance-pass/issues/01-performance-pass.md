@@ -138,7 +138,7 @@ The verifier's fixes:
 - [x] Artifact first paint held for its scripts, CLS 0; Rolldown core chunking.
 - [x] Built site parsed once in the build; no O(N²) spread in the Worker.
 - [x] Nothing slower than `1603c77` on any page or profile beyond the two flags above (15 interleaved runs).
-- [ ] Full `scripts/heavy pnpm check` on the final HEAD with `applicability: current`.
+- [x] Full `scripts/heavy pnpm check` on the final HEAD with `applicability: current`.
 
 ## Comments
 
@@ -300,3 +300,5 @@ Owner: the continuation implementation session; no delegated agents. Where: `t3/
 - The Desk's In progress, To revisit and all-artifacts parts, its paint script, the row-by-row reconcile, the sheet's sticky header and the way back run on the decoupled Library store unchanged: the full check's Library, Desk and browser tests pass, fonts match on every page, and the Library and drafts, as owner with saved summaries (In progress, To revisit and All artifacts showing) and as visitor, are pixel-identical to `1603c77` at both viewports and in both themes (`.look/perf/verify/pixeldiff/main1603-vs-head2-desk/`).
 
 **Tables** at the top are now against `1603c77`. The Library's unthrottled script-time flag in the first compare was noise (30 runs, p = 0.88).
+
+Full `scripts/heavy pnpm check` on the final HEAD: 0 failures, `applicability: current`. The ticket stays `claimed` for review.
