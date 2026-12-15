@@ -1,6 +1,6 @@
 # 09: One loading lifecycle for the store and the Library statuses
 
-Status: claimed
+Status: resolved
 Blocked by: None (ticket 07 is resolved)
 
 Source: [the 2026-12-14 survey](../spec.md), deepening candidate 3 (Worth exploring), and stability item S6 through [ticket 07](07-a-test-s-stores-stop-listening-when-it-ends.md). This ticket is the design conversation the spec asked for. The owner picks an option below. Once they have, this ticket gets its checklist and goes to `ready-for-agent`.
@@ -145,11 +145,11 @@ If the owner would rather touch no product code at all, option 1 alone is a soun
 Option 2 and convention (a), as the owner chose (see the 2026-12-15 decision below).
 
 - [x] Seam 3, first and in a commit of its own: `library-statuses.test.ts` gets "returning to the Library while the statuses are loading asks the transport for them once", mirroring `store.test.ts:308`. Watch it fail with the statuses' in-flight guard removed, then restore the guard.
-- [x] One `pageStartQueue<Value>()` helper replaces the three hand-written start queues in `state.ts`, `library-statuses.ts` and `notice-source.ts`. The exported names `whenStoreStarts`, `whenLibraryStatusesStart`, `publishNoticeSource` and `whenNoticeSourceStarts` stay, so no consumer changes.
-- [x] The helper keeps today's behaviour exactly: waiting consumers connect in the order they asked, and a second start replaces the value without reconnecting consumers already connected.
-- [ ] No built page gains a module request, and every built page's JS bytes, raw and Brotli, are equal or lower than before, compared page by page as `d4dcd2e` did. If the helper would cost a request, it goes into `notice-source.ts` itself.
+- [ ] (Dropped: see the closing comment.) One `pageStartQueue<Value>()` helper replaces the three hand-written start queues in `state.ts`, `library-statuses.ts` and `notice-source.ts`. The exported names `whenStoreStarts`, `whenLibraryStatusesStart`, `publishNoticeSource` and `whenNoticeSourceStarts` stay, so no consumer changes.
+- [ ] (Dropped with the helper.) The helper keeps today's behaviour exactly: waiting consumers connect in the order they asked, and a second start replaces the value without reconnecting consumers already connected.
+- [x] No built page gains a module request, and every built page's JS bytes, raw and Brotli, are equal or lower than before, compared page by page as `d4dcd2e` did. If the helper would cost a request, it goes into `notice-source.ts` itself.
 - [x] `docs/agents/test-seams.md` › seam 3 states the convention: a test starts its store or statuses before mounting anything that waits for them, or is alone in its file, because the start queues keep their value in module state that outlives a test's page.
-- [ ] `pnpm check` passes.
+- [x] `pnpm check` passes.
 
 ## Comments
 
@@ -223,3 +223,12 @@ Done: the test (red, then green), the helper, the convention and the bytes compa
 Partial: none. Findings: none.
 Decisions: [the owner's decision](#2026-12-15-the-owners-decision); the unresolved choice in the comment above.
 Running: none. Next: the choice above, then close the ticket. On choice 2, `git revert 0b9c468` (or drop it), tick the checklist and re-run the check on the closing commit.
+
+### 2026-12-15: closed as option 1 and convention (a)
+
+The orchestrator took choice 2 above. The bytes rule was the condition the owner approved option 2 on, and the helper fails it on every page with JS, so `0b9c468` was dropped from the branch and the start queues stay hand-written.
+
+- **Landed:** the seam-3 test (`574737c`, red then green as above), so each loading rule now has a test for both copies, and convention (a) in `docs/agents/test-seams.md` › seam 3 (`daf9b03`).
+- **Bytes:** no product code changed, so every built page is as it was.
+- **Validation:** full `pnpm check` on this closing commit, with `applicability: current`.
+- **Not done:** the one start queue. Should a later change make the three queues differ, or a fourth appear, the bytes trade above is the starting point.
