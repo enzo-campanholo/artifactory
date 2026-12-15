@@ -7,94 +7,116 @@ Source: the owner's 2026-12-14 performance pass request (`.scratch/stable-fast-b
 
 **Goal:** make the site dramatically faster (ambitious target: ~80% faster) and cut the data sent to the client in half, without making anything slower elsewhere, weakening security (Access, auth, owner mark, Worker checks, CSP), cutting any feature, or changing how the site looks or behaves.
 
-**Measurement recipe:** `scripts/heavy node .look/perf/measure.ts --out <name>.json` (local untracked script).
-- Builds with `PUBLIC_STATE_TRANSPORT=http astro build` (median of 3 warm-D2 runs).
-- Serves `dist/` over local HTTP with Brotli (quality 5) on compressible types (`.html`, `.css`, `.js`, `.svg`, `.json`) and raw bytes on pre-compressed binary types (`.woff2`, `.png`, `.jpg`, `.webp`, `.avif`), matching Cloudflare edge delivery, plus mock `/api/library` and `/api/state/ep0zvgsx` endpoints matching `worker/index.ts`.
-- Runs headless Chromium (`CHROME_PATH`, fresh browser context, HTTP cache disabled) across 5 page types (`library`, `drafts`, `artifact-owner` with kept answers on `/rsa-from-scratch/`, `artifact-visitor` without owner mark on `/rsa-from-scratch/`, and `404` at `/does-not-exist`):
-  - **Unthrottled:** 1920 × 1080, 1× CPU, median of 5 runs.
-  - **Mobile (throttled):** 393 × 852 @ 3×, Slow 4G (1.6 Mbps down / 750 Kbps up / 150 ms RTT), 4× CPU throttle, median of 5 runs.
-- Benchmarks `startStore` + 50 subscribers across 50 sequential saves in Node, plus answering 10 questions on `/catalog/many-questions/` at 4× CPU in Chromium.
-- Computes Worker JSON payload sizes (raw, Brotli-5, gzip-6) for realistic Library, artifact state, and single-save responses.
+**Measurement recipe** (local, untracked scripts under `.look/perf/`):
 
-## Baseline vs Final (`c6bf21d` → `89c2ab0`)
+- `NAME=<name> scripts/heavy bash .look/perf/build-variants.sh <ref|WORKTREE>` builds a ref with `PUBLIC_STATE_TRANSPORT=http astro build` into `.look/perf/dists/<name>/`.
+- `scripts/heavy node .look/perf/compare.ts --variants c6bf21d,<name> --runs 15` serves each dist over local HTTP with Brotli 5 on compressible types and mock `/api/library` and `/api/state/ep0zvgsx`, and loads five page types (`library`, `drafts`, `artifact-owner` and `artifact-visitor` on `/rsa-from-scratch/`, `404` at `/does-not-exist`) in headless Chromium 157, fresh context, HTTP cache off. Runs interleave the variants in shuffled order; it reports medians, p25–p75 and Mann-Whitney p.
+  - **Unthrottled:** 1920 × 1080, 1× CPU.
+  - **Mobile:** 393 × 852 @ 3×, Slow 4G (1.6 Mbps down / 750 Kbps up / 150 ms RTT), 4× CPU.
+- `scripts/heavy node .look/perf/bytes.ts c6bf21d,<name>` counts each page's requests from the dist files: raw, Brotli 5, gzip 6.
+- `scripts/heavy node .look/perf/pixeldiff.ts c6bf21d <name>` screenshots every built page (catalog and its pt-BR pages included) and `/does-not-exist`, the artifact as visitor and owner, at 1920 @ 1× and 393 @ 3×, light and dark, reduced motion.
 
-### Bytes to the client (raw / Brotli-5 / gzip-6)
+## Baseline vs now (`c6bf21d` → `52a8fcc`)
 
-| Page | Baseline total (reqs) | Final total (reqs) | Delta (raw / br) | Final breakdown (raw / br) |
-| --- | --- | --- | --- | --- |
-| Library (`/`) | 187.9K / 143.9K / 145.5K (16) | 101.1K / 69.2K / 70.3K (11) | -46.2% / **-51.9%** | html 11.0K/3.4K, css 20.7K/5.6K, js 15.6K/6.6K, fonts 53.2K, img 0.4K/0.2K, api 0.2K/0.2K |
-| Drafts (`/drafts/`) | 181.9K / 142.0K / 143.6K (16) | 95.0K / 67.3K / 68.4K (11) | -47.8% / **-52.6%** | html 4.9K/1.5K, css 20.7K/5.6K, js 15.6K/6.6K, fonts 53.2K, img 0.4K/0.2K, api 0.2K/0.2K |
-| Artifact owner (`/rsa-from-scratch/`) | 1056.3K / 775.3K / 787.3K (38) | 663.0K / 394.6K / 403.5K (33) | -37.2% / **-49.1%** | html 206.8K/31.7K, css 65.5K/15.2K, js 68.6K/26.0K, fonts 321.3K, img 0.4K/0.2K, api 0.5K/0.2K |
-| Artifact visitor (`/rsa-from-scratch/`) | 1055.7K / 775.1K / 787.1K (37) | 662.5K / 394.4K / 403.3K (32) | -37.2% / **-49.1%** | html 206.8K/31.7K, css 65.5K/15.2K, js 68.6K/26.0K, fonts 321.3K, img 0.4K/0.2K |
-| 404 (`/does-not-exist`) | 136.9K / 126.7K / 127.2K (5) | 1.3K / 0.6K / 0.7K (2) | -99.1% / **-99.5%** | html 0.9K/0.4K, img 0.4K/0.2K |
+### Bytes to the client (raw / Brotli 5)
 
-### Speed (median of 5 runs, ms)
+| Page             | Baseline (requests)    | Now (requests)        | Change raw / Brotli |
+| ---------------- | ---------------------- | --------------------- | ------------------- |
+| Library          | 187.9K / 143.9K (16)   | 110.4K / 78.3K (11)   | −41.2% / −45.6%     |
+| Drafts           | 181.9K / 142.0K (16)   | 104.4K / 76.4K (11)   | −42.6% / −46.2%     |
+| Artifact owner   | 1060.8K / 777.5K (43)  | 685.7K / 421.0K (38)  | −35.4% / −45.9%     |
+| Artifact visitor | 1058.5K / 776.4K (40)  | 683.3K / 420.0K (35)  | −35.4% / −45.9%     |
+| 404              | 136.9K / 126.7K (5)    | 1.3K / 0.6K (2)       | −99.1% / −99.5%     |
 
-| Page | Profile | FP / FCP / LCP (base → final) | TTI (base → final) | Load (base → final) | Fonts ready (base → final) | CLS (base → final) | Long tasks ms (base → final) |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Library | Unthrottled | 36 → 40 | 37.5 → 33.6 (-10%) | 37.9 → 33.8 (-11%) | 47.4 → 45.7 | 0 → 0 | 0 → 0 |
-| Drafts | Unthrottled | 32 → 36 | 32.6 → 30.5 (-6%) | 32.9 → 30.9 (-6%) | 44.0 → 42.3 | 0 → 0 | 0 → 0 |
-| Artifact owner | Unthrottled | 280 → 244 (-13%) | 216.8 → 247.6 | 267.7 → 349.6 | 311.9 → 366.1 | 0 → 0 | 168 → 177 |
-| Artifact visitor | Unthrottled | 268 → 220 (-18%) | 200.7 → 217.2 | 250.4 → 290.2 | 292.2 → 306.1 | 0 → 0 | 152 → 159 |
-| 404 | Unthrottled | 32 → 36 | 15.3 → 13.0 (-15%) | 16.7 → 13.4 (-20%) | 20.3 → 16.8 | 0 → 0 | 0 → 0 |
-| Library | Mobile | 680 → **556 (-18%)** | 797.9 → **574.9 (-28%)** | 1079.5 → **677.2 (-37%)** | 1114.7 → **700.3 (-37%)** | 0.0014 → **0** | 0 → 0 |
-| Drafts | Mobile | 656 → **536 (-18%)** | 797.0 → **559.5 (-30%)** | 1079.0 → **677.1 (-37%)** | 1104.9 → **697.1 (-37%)** | 0.0001 → **0** | 0 → 0 |
-| Artifact owner | Mobile | 2332 → **1240 (-47%)** | 2098.8 → **1488.6 (-29%)** | 4399.6 → **2379.8 (-46%)** | 4638.3 → **2636.9 (-43%)** | 0 → 0.0021 | 1316 → **692 (-47%)** |
-| Artifact visitor | Mobile | 2204 → **1140 (-48%)** | 1997.3 → **1417.7 (-29%)** | 4394.8 → **2592.6 (-41%)** | 4636.2 → **2641.8 (-43%)** | 0 → 0.0208 | 1181 → **396 (-66%)** |
-| 404 | Mobile | 608 → **204 (-66%)** | 195.3 → 203.7 | 491.3 → **203.9 (-59%)** | 504.3 → **206.8 (-59%)** | 0 → 0 | 0 → 0 |
+### Speed (median of 15 interleaved runs, ms; every change listed has p < 0.05 unless marked)
 
-### Runtime, Worker JSON, and Build
+| Page             | Profile     | First paint (= FCP = LCP) | TTI             | Load            | Fonts ready     | CLS             |
+| ---------------- | ----------- | ------------------------- | --------------- | --------------- | --------------- | --------------- |
+| Library          | Mobile      | 676 → 564 (−16.6%)        | 797 → 576 (−28%) | 1080 → 728 (−33%) | 1111 → 766 (−31%) | 0.0014 → 0.0014 |
+| Drafts           | Mobile      | 660 → 548 (−17%)          | 797 → 561 (−30%) | 1079 → 735 (−32%) | 1106 → 761 (−31%) | 0.0001 → 0.0001 |
+| Artifact owner   | Mobile      | 2292 → 1908 (−16.8%)      | 2076 → 1673 (−19%) | 4400 → 2745 (−38%) | 4638 → 2995 (−35%) | 0 → 0           |
+| Artifact visitor | Mobile      | 2212 → 1828 (−17.4%)      | 1994 → 1605 (−20%) | 4394 → 2669 (−39%) | 4630 → 2904 (−37%) | 0 → 0           |
+| 404              | Mobile      | 608 → 208 (−66%)          | 197 → 199 (+0.7%, p = 0.31) | 492 → 199 (−60%) | 504 → 207 (−59%) | 0 → 0           |
+| Library          | Unthrottled | 40 → 36 (−10%)            | 36.2 → 33.0 (−9%) | 36.5 → 33.4 (−9%) | 48.1 → 43.7 (−9%) | 0 → 0           |
+| Drafts           | Unthrottled | 40 → 28 (−30%)            | 32.3 → 28.3 (−12%) | 32.6 → 28.7 (−12%) | 43.1 → 39.1 (−9%) | 0 → 0           |
+| Artifact owner   | Unthrottled | 280 → 276 (−1.4%)         | 214.7 → 200.6 (−7%) | 267.3 → 256.4 (−4%) | 310.7 → 302.6 (−3%) | 0 → 0           |
+| Artifact visitor | Unthrottled | 264 → 256 (−3%)           | 198.6 → 186.0 (−6%) | 247.5 → 240.2 (−3%) | 290.6 → 282.6 (−3%) | 0 → 0           |
+| 404              | Unthrottled | 28 → 28 (p = 0.69)        | 14.8 → 11.7 (−21%) | 16.1 → 12.1 (−25%) | 19.5 → 15.6 (−20%) | 0 → 0           |
 
-- **Store runtime (50 questions, Node):** init **4.10 ms → 0.22 ms (-94.6%)**; 50 sequential saves **396.81 ms → 13.90 ms (-96.5%)** (median **7.861 ms → 0.262 ms/save**).
-- **Many-questions interaction (`/catalog/many-questions/`, 4× CPU):** load long tasks **340 ms → 268 ms (-21.2%)**; answering 10 questions median 16.65 ms/answer, 0 interaction long tasks.
-- **Worker JSON payloads (raw / br / gzip bytes, unchanged API contract):**
-  - `GET /api/library` (1 artifact): 243 / 127 / 164
-  - `GET /api/library` (30 artifacts × 15 questions): 6074 / 328 / 453
-  - `GET /api/state/:id` (1 attempt × 10 answers): 1164 / 233 / 283
-  - `GET /api/state/:id` (3 attempts × 20 answers): 6512 / 420 / 552
-  - `PUT` single answer response: 99 / 79 / 109
-- **Build time (3 runs, `PUBLIC_STATE_TRANSPORT=http`):** median **2714.3 ms → 2529.0 ms (-6.8%)** (`[2706.0, 2529.0, 2520.2]`).
+Main-thread work (CDP `TaskDuration`) is lower on every page and profile (−2% to −17%); layout and style time are equal or lower everywhere. The full table, with p25–p75, is `.look/perf/final-compare.txt`.
+
+**Blocking time.** The Long Tasks API sum rises on mobile artifact pages (visitor 1202 → 1449 ms, owner 1336 → 1554 ms), but it misses rendering-only frames: on baseline it drops two of the five relayouts that each font arrival forces after first paint. Long Animation Frames, which count rendering, show the visitor page blocking less: blocking 1245 → 1110 ms (−11%) and frame time 2852 → 2495 ms (−13%), medians of 7 runs (`.look/perf/loaf-visitor.txt`, `.look/perf/exp/lt-entries.ts`).
+
+### Build
+
+`PUBLIC_STATE_TRANSPORT=http astro build`, 5 interleaved runs: median 3004 → 2902 ms (−3.4%; ranges 2889–3195 and 2730–3036 overlap).
 
 ## Commits
 
-1. `3161d60` — `perf(store): eliminate structuredClone hot path and redundant question DOM updates`
-2. `e0a0b67` — `perf(assets): stop inlining WOFF2s in CSS and drop unused preloads and styles`
-3. `1c880bc` — `perf(fonts): instance variable axes and split STIX Two Math into core/extended`
-4. `67020c6` — `perf(diagrams): reuse page frame font instead of embedding D2 Archivo WOFFs`
-5. `979c9e1` — `perf(js): decouple Library from artifact store, lazy-load Stage builds, defer load reflows`
-6. `a29cfa2` — `perf(paint): unblock artifact first paint with inline kept-state paint and core chunking`
-7. `d6ca547` — `perf(cache): add immutable 1-year Cache-Control header for hashed /_astro/* assets`
-8. `89c2ab0` — `perf(build,worker): reuse parsed built site across hooks, cache attr regexes, avoid O(N^2) worker spread`
+Neon's pass, as it stands now:
+
+1. `3161d60` `perf(store)`: no `structuredClone` hot path, no redundant question DOM updates. Kept.
+2. `e0a0b67` `perf(assets)`: WOFF2s no longer inlined in CSS; unused preloads and styles dropped from 404, Library and Drafts. Kept.
+3. `1c880bc` `perf(fonts)`: instanced Archivo and Recursive, split STIX Two Math. Its Archivo face fell back to the system font and its math split shrank operators; fixed by `d24d232` and `52a8fcc`.
+4. `67020c6` `perf(diagrams)`: D2 diagrams use the page's Archivo instead of embedding it. Kept (advances identical; anti-aliasing differences only).
+5. `979c9e1` `perf(js)`: Library decoupled from the artifact store, deferred load reflows, lazy Stage builds. Lazy Stage builds reverted by `76f0acb`.
+6. `a29cfa2` `perf(paint)`: Rolldown `codeSplitting` and the Library's HTTP transport split, kept; the `expect` link and inline kept-state painter reverted by `996091d`.
+7. `d6ca547` `perf(cache)`: `Cache-Control: public, max-age=31536000, immutable` on `/_astro/*`. Kept.
+8. `89c2ab0` `perf(build,worker)`: the built site parsed once across hooks, cached attribute regexes, no O(N²) spread in `worker/artifact-state.ts`. Kept.
+
+The continuation's fixes:
+
+9. `7f8b2d0` `fix(lint)`: the ESLint error in `design-system/src/state.ts`; ESLint kept out of `.look/`.
+10. `d24d232` `fix(fonts)`: Archivo sets the frame again (matching face descriptors), from a cut that keeps every advance.
+11. `996091d` `fix(paint)`: an artifact's first paint waits for its scripts again (mobile CLS back to 0, unthrottled TTI and load no longer slower).
+12. `76f0acb` `fix(stage)`: a Stage loads its custom build as it connects again (first press 182 ms → 13 ms, mobile).
+13. `52a8fcc` `fix(math)`: every stretchy and large operator in the STIX Two Math core; the full font a family of its own (unthrottled layout back to baseline).
+
+## Evidence
+
+- **Glyph coverage** (`.look/perf/fonts/*.py`, fontTools 4.63): the Archivo and Recursive cuts keep Fontsource's cmaps (230 and 232 code points). Archivo `wdth=62:100` has no advance difference at any used instance and outlines within 0.27/1000 em; Recursive advances are identical, outlines within 1.8/1000 em. The STIX Two Math core is exact for every code point of its range (outlines, advances, all 57 MathConstants, constructions, italic correction, top accents), and holds every code point whose glyph has MATH variants, constructions or an extended shape (`math-coverage.py`, `math-ranges.py`). Everything else goes to the full font. pt-BR accents, arrows (`←`), typographic punctuation and Latin-1 are in both latin faces unchanged.
+- **Math rendering** (`.look/perf/exp/mathprobe.ts`): 69 formulas (large operators, vertical and horizontal stretch, accents on math alphabets) and 15 rows of 360 symbols match `c6bf21d` in size; screenshots differ in 480 of 5,024,400 pixels, sub-pixel anti-aliasing where a row switches font (max channel difference 60/255).
+- **Pixel diff** `c6bf21d` vs now (`.look/perf/pixeldiff/c6bf21d-vs-mathfix/report.txt`): 24 of 104 cases identical, Library, drafts and 404 among them. The rest are anti-aliasing in D2 labels and code, at identical page sizes; three catalog states (`attempt-switched`, `load-failed`, `started-over`) change height from run to run on baseline itself (`.look/perf/pixeldiff/c6bf21d-vs-c6bf21d-b/report.txt`).
+
+## Security review
+
+- `worker/index.ts` and `worker/access.ts`: unchanged. `worker/artifact-state.ts`: only the array building changed, to an equivalent loop.
+- `public/_headers`: `/_astro/*` gets `Cache-Control: public, max-age=31536000, immutable`, and `X-Robots-Tag: noindex` stays. Those files are hashed and already public through the Access bypass for `/_astro/*` (ADR 0005), so the header changes only how long they are cached.
+- No CSP exists in the repo, so none changed.
+- The owner mark and kept state moved into `kept-library.ts` and `artifact-start.ts` with the same reads and writes; `http-library-transport.ts` keeps the `X-Requested-With` header the Worker checks.
+- `scripts/verify-browser.ts` again requires the render-blocking module on artifact pages.
 
 ## Tried and rejected
 
-- **Dynamic `import("./eye-motion.ts")` in `ThemeEye`:** Vite injected its 3.5 KB `__vitePreload` helper and an extra 54 B chunk wrapper, adding +3.5 KB raw / +1.5 KB br and +2 HTTP requests on every normal load (Library and artifacts alike). Reverted to static import.
-- **Preloading all 11 `<script type="module">` tags or Library startup chunks with `<link rel="modulepreload">`:** On throttled mobile, flooding `<head>` with high-priority `modulepreload` tags competed with HTML, CSS and preloaded fonts, making Library mobile TTI +144 ms slower (597 → 741 ms) and artifact TTI worse. Replaced with Rolldown `codeSplitting` (`shared-core` + `artifact-core`) and preloading only those two core chunks on artifact pages.
-- **Vite `rollupOptions.output.manualChunks` (deprecated Rolldown shim):** Folded shared dependencies (`keep-fresh`, `notice-source`, `kept-library`) into `artifact-core`, pulling 18.7 KB of artifact code into Library. Replaced with native Rolldown `rolldownOptions.output.codeSplitting.groups` with explicit priorities (`shared-core` priority 20, `artifact-core` priority 10), keeping Library completely free of artifact code.
-- **Special-case subsetting `STIX Two Text latin-ext` for `U+1D49` (`ᵉ`):** `rsa-from-scratch` triggers the 53.8 KB `stix-two-text-latin-ext` subset via three prose `ᵉ` characters; splitting `latin-ext` around one character would over-fit to the sample artifact and risk loading extra subsets on Portuguese/European prose. Left Fontsource's `STIX Two Text` intact.
-- **Shortening Worker JSON field names:** Compressed responses are already 79–420 bytes brotli; changing JSON keys would break the seam-2 Worker API contract for negligible gain.
+- **`expect` link and inline kept-state painter (`a29cfa2`):** first paint ~700 ms earlier on mobile, but CLS 0 → 0.005 (owner) and 0.022 (visitor) as the frame's fonts and `#fitSize` landed after it, and unthrottled TTI and load slower. Chromium 157 holds first paint neither for a `blocking="render"` font preload nor for a module with top-level await (`.look/perf/exp/hold.ts`).
+- **`modulepreload` of the artifact's import closure:** −1% first paint. Not worth the markup.
+- **Lazy Stage builds (`979c9e1`):** a choice Stage's first press 13 → 182 ms.
+- **Neon's Archivo cut (`wght 500:800`, `wdth 72:88`):** moves the default master, so advances change by up to 2 units in 66–110 glyphs.
+- **STIX Two Math as two faces of one family:** +13–17% unthrottled layout, because the core's load lays every formula out again.
+- **Preloading the late fonts:** all five, first paint +1050 ms; the italic alone, first paint +190 ms.
+- **Pruning `frac`, `numr`, `dnom` and `pnum`:** 60–500 B per font.
+- **Reverting `67020c6`:** would add 16.9 KB Brotli per artifact for anti-aliasing.
+- From Neon's pass: dynamic `import()` of `eye-motion` (+3.5 KB Vite helper), `modulepreload` of every module (Library mobile TTI 597 → 741 ms), `manualChunks` (18.7 KB of artifact code in the Library), a special STIX Two Text `latin-ext` split for one character, shorter Worker JSON keys.
 
-## Where the remaining bytes and time go
+## Where the remaining cost goes
 
-- **Library (69.2 KB br, 556 ms mobile FP / 575 ms TTI):** 77% of bytes (53.2 KB) is the instanced `Archivo Variable` WOFF2 font; the rest is 6.6 KB JS (5 files), 5.6 KB CSS (2 files), and 3.4 KB HTML. Mobile FP is dominated by 2 RTTs (300 ms) + HTML/CSS/font transfer (~250 ms).
-- **Artifact (`/rsa-from-scratch/`, 394.6 KB br, 1240 ms mobile FP / 1489 ms TTI):**
-  - **81.4% of bytes (321.3 KB)** is 7 WOFF2 fonts (`stix-two-math-core` 104.0K, `stix-two-text-latin-ext` 53.8K, `archivo-latin` 53.2K, `recursive-latin-mono` 37.2K, `stix-two-text-italic` 30.3K, `stix-two-text-normal` 27.9K, `stix-two-text-greek` 15.0K).
-  - **8.0% (31.7 KB br / 206.8 KB raw)** is the static HTML (prose, MathML, 6 D2 SVGs, 1 embedded Archivo Italic WOFF1, 9 questions, compact inline kept-state paint). Because `<link rel="expect" href="#artifact-end" blocking="render">` holds first paint until the full document and kept-state script parse so a scrolled reload never flashes unanswered questions, mobile FP includes downloading and parsing the 31.7 KB HTML + 15.2 KB CSS + preloaded fonts on a 1.6 Mbps / 150 ms RTT link (~1.1–1.2 s).
-  - **6.6% (26.0 KB br)** is JS (`Stage` 7.2K br async, `artifact-core` 5.9K br, `ArtifactFrame` 2.5K br, `eye-motion` 2.3K br, and question/stepper elements).
-  - **3.9% (15.2 KB br)** is CSS.
-  - **Repeat visits / cross-page navigation:** all `/_astro/*` assets (92% of artifact, 95% of Library) now carry `Cache-Control: public, max-age=31536000, immutable`.
+- **Library (78.3 KB Brotli):** 62.1 KB is Archivo, the frame's only font; then 6.6 KB JS, 5.7 KB CSS and 3.4 KB HTML. Archivo cannot shrink further without moving its default master (and its advances) or dropping characters a title could use.
+- **Artifact (421 KB Brotli):** 347.6 KB is seven fonts: STIX Two Math core 121 KB, Archivo 62 KB, STIX Two Text latin-ext 54 KB (for three `ᵉ` in the sample's prose), Recursive 37 KB, STIX Two Text italic 30 KB, latin 28 KB, greek 15 KB. Then 28.7 KB HTML, 28.2 KB JS, 15.4 KB CSS. On mobile, each font that arrives after first paint forces a full relayout (~200 ms at 4× CPU); fonts finish by 2.9 s instead of 4.6 s.
+- **What would go further:** a math core subset at build time from the formulas the site actually has (the sample's are a fraction of the core), with the full font behind it. It needs a subsetter in the build and a rule for MathML that the browser renders later, so it is a decision for the owner, not part of this pass.
+- **Repeat visits:** every `/_astro/*` asset is cached for a year.
 
 ## Checklist
 
-- [x] Eliminate `store.answers.questions` deep-clone hot path and per-save redundant DOM work, with seam-3 mutation-isolation tests.
-- [x] Stop Vite inlining `< 4 KB` WOFF2 fonts into render-blocking CSS; remove unused CSS and font preloads from 404, Library, and Drafts; move artifact-only fonts out of `tokens.css`.
-- [x] Optimize shipped fonts without glyph loss or visual change (`STIX Two Math` unicode-range split, `Recursive` `MONO=1` instancing, `Archivo` axis-range pinning).
-- [x] Strip redundant D2 embedded Archivo WOFF1 fonts from inline SVGs.
-- [x] Decouple Library/Drafts JS from the artifact store, lazy-load Stage custom builds, and avoid load-time layout thrashing.
-- [x] Replace full-module-graph `blocking="render"` on artifact pages with fast first paint (`<link rel="expect" href="#artifact-end" blocking="render">` + inline kept-state paint) and clean Rolldown core chunking.
-- [x] Add immutable `Cache-Control` header for `/_astro/*` in `public/_headers` while preserving `X-Robots-Tag: noindex`.
-- [x] Eliminate redundant HTML reads/parses in `src/built-output.ts`, `src/stamp-pages.ts`, `src/library-questions.ts` and `html-tags.ts`, and fix O(N²) array spread in `worker/artifact-state.ts`.
-- [ ] Re-run reproducible measurements, record final vs baseline tables, and pass full `scripts/heavy pnpm check` with `applicability: current`. (Measurements done; the full check on `b47653f` has not passed, see handoff.)
+- [x] Store: no deep-clone hot path, no per-save redundant DOM work, with mutation-isolation tests.
+- [x] No WOFF2 inlined in render-blocking CSS; no unused CSS or font preloads on 404, Library and Drafts.
+- [x] Smaller fonts with no glyph, advance or MATH loss (Archivo, Recursive, STIX Two Math), checked by script and pixel diff.
+- [x] D2 diagrams without embedded Archivo.
+- [x] Library and Drafts JS decoupled from the artifact store; no load-time layout thrashing.
+- [x] Artifact first paint held for its scripts, CLS 0; Rolldown core chunking.
+- [x] Immutable `Cache-Control` on `/_astro/*`, `X-Robots-Tag: noindex` kept.
+- [x] Built site parsed once in the build; no O(N²) spread in the Worker.
+- [x] Nothing slower than `c6bf21d` on any page or profile (15 interleaved runs).
+- [ ] Full `scripts/heavy pnpm check` on the final HEAD with `applicability: current`.
 
 ## Comments
 
@@ -221,3 +243,13 @@ Done, one commit each:
 - `52a8fcc`: STIX Two Math. `1c880bc`'s split left large operators, stretchy brackets and braces outside the core at text size (MathML reads variants from the first font only), and two faces in one family cost +13–17% unthrottled layout. The core now takes in every code point with MATH variants; the full font is a family of its own.
 
 Running: the full `c6bf21d` vs HEAD compare (`.look/perf/final-compare.txt`). Next: bytes (`.look/perf/bytes.ts`), build time, pixel diff, rewrite this ticket's tables, full check.
+
+### 2026-12-15: continuation
+
+Owner: the continuation implementation session; no delegated agents. Where: `t3/performance-pass` in `/home/isolino/.t3/worktrees/artifactory-oss/t3-61ff7f2e-d241cd0f7948c775`.
+
+**Correction.** Neon's tables (the `2026-12-14: resolved` comment and the `2026-12-15: handoff` above) were measured with the frame in the system font, since Archivo's latin face never matched, and with large and stretchy operators at text size. The tables at the top replace them. Bytes are −45.6% to −46.2% Brotli on the Library, drafts and artifacts, short of half: the two corrections cost about 9 KB (Archivo) and 18 KB (math core).
+
+**Breaches fixed:** the unthrottled artifact slowdown came from `a29cfa2`'s paint model (fixed by `996091d`) and the STIX Two Math split's two faces in one family (fixed by `52a8fcc`); the mobile CLS from the same paint model; 404 mobile TTI is noise (197.3 → 198.6 ms, p = 0.31, 15 runs).
+
+Next: the full check on the final HEAD, then this ticket is ready for review. Before any merge, `LibraryLayout.astro` rebases onto the Library branch, which merges first.
