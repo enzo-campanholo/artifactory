@@ -25,8 +25,9 @@ export default {
       project: ["**/*.{ts,astro,mdx,css}"],
       typescript: { config: ["tsconfig.json", "worker/tsconfig.json"] },
       // The root Vitest config lists only projects, so knip would fall back to Vitest's default test
-      // patterns, which count any *.spec.ts as a test.
-      vitest: { entry: ["tests/**/*.test.ts"] },
+      // patterns, which count any *.spec.ts as a test, and wouldn't find the store project's setup
+      // file.
+      vitest: { entry: ["tests/**/*.test.ts", "tests/store/page-per-test.ts"] },
       // `cloudflare:test` and `cloudflare:workers` are Workers runtime modules, `build-id` and
       // `question-manifest` are build output aliased in wrangler.jsonc, and scripts/dev-worker.ts runs
       // wrangler as a command knip doesn't see.
