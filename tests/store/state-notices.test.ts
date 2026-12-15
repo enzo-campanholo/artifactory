@@ -1,4 +1,3 @@
-// @vitest-environment happy-dom
 import "@artifactory/design-system/state-notices";
 import { afterEach, expect, test, vi } from "vitest";
 import {

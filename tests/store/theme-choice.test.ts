@@ -1,4 +1,3 @@
-// @vitest-environment happy-dom
 import "@artifactory/design-system/theme-eye-element";
 import type { Window as HappyWindow } from "happy-dom";
 import { afterEach, expect, test, vi } from "vitest";

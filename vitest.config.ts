@@ -39,7 +39,13 @@ export default defineConfig({
       },
       // The question tests render the design system's components as the build does.
       getViteConfig(
-        { test: { name: "store", include: [`${storeSeam}/**/*.test.ts`] } },
+        {
+          test: {
+            name: "store",
+            include: [`${storeSeam}/**/*.test.ts`],
+            setupFiles: [`${storeSeam}/page-per-test.ts`],
+          },
+        },
         renderingConfig,
       ),
       {

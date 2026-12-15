@@ -1,4 +1,3 @@
-// @vitest-environment happy-dom
 import { neverChecked, openPage } from "./seeded-page.ts";
 import { expect, test } from "vitest";
 import { mountMinimalQuestion } from "./minimal-question.ts";

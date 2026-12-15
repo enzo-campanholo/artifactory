@@ -1,4 +1,3 @@
-// @vitest-environment happy-dom
 import type { SavedAttempt } from "@artifactory/design-system/saved-state";
 import "@artifactory/design-system/attempts-panel";
 import { afterEach, expect, test, vi } from "vitest";

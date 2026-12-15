@@ -1,5 +1,8 @@
-// @vitest-environment happy-dom
-import { expect, test, vi } from "vitest";
+import {
+  memoryLibraryTransport,
+  startLibraryStatuses,
+} from "@artifactory/design-system/library-statuses";
+import { describe, expect, test, vi } from "vitest";
 import {
   artifactId,
   earlierAttempt,
@@ -321,6 +324,47 @@ test("returning to the tab while the answers are loading asks the transport for 
   returnToTab();
 
   expect(loads).toBe(3);
+});
+
+describe("a store and Library statuses a test started stop loading once that test ends", () => {
+  const buildId = "5b7e2c90-1f4a-4d38-a6e1-0c9d8b7a6f52";
+  let earlierLoads = 0;
+
+  test("one test starts them", async () => {
+    const transport = seededTransport([earlierAttempt]);
+    const store = openPage({
+      ...transport,
+      load(id) {
+        earlierLoads += 1;
+        return transport.load(id);
+      },
+    });
+    const libraryTransport = memoryLibraryTransport({ buildId, summaries: {} });
+    const statuses = startLibraryStatuses({
+      buildId,
+      transport: {
+        load() {
+          earlierLoads += 1;
+          return libraryTransport.load();
+        },
+      },
+    });
+    await checked(store);
+    await vi.waitFor(() => {
+      expect(statuses.loaded).toBe(true);
+    });
+
+    expect(earlierLoads).toBe(2);
+  });
+
+  test("a later test returns to the tab", () => {
+    const loadsBefore = earlierLoads;
+
+    returnToTab();
+    window.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }));
+
+    expect(earlierLoads).toBe(loadsBefore);
+  });
 });
 
 test("a refresh switches to a newer attempt started on another device, with a notice", async () => {

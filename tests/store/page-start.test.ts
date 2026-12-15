@@ -1,4 +1,3 @@
-// @vitest-environment happy-dom
 import { keptAttempts, keptSummariesKey } from "@artifactory/design-system/kept-state";
 import { memoryLibraryTransport } from "@artifactory/design-system/library-statuses";
 import { startLibraryPage } from "@artifactory/design-system/page-start";

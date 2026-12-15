@@ -1,4 +1,3 @@
-// @vitest-environment happy-dom
 import type { MemoryTransport } from "@artifactory/design-system/state";
 import type { SavedAttempt } from "@artifactory/design-system/saved-state";
 import { afterEach, expect, test, vi } from "vitest";
