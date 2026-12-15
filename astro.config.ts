@@ -16,8 +16,9 @@ export default defineConfig({
   integrations: [builtOutput(), richContent(), mdx(), catalog(), stageBuilds()],
   vite: {
     build: {
-      // Vite's 4 KB default base64-inlines unused cyrillic-ext WOFF2 subsets into render-blocking CSS.
-      assetsInlineLimit: 0,
+      // Vite's 4 KB default would base64-inline small WOFF2 subsets, cyrillic-ext ones no page uses
+      // among them, into render-blocking CSS. Fonts stay files; every other asset keeps the default.
+      assetsInlineLimit: (file) => (/\.woff2?$/.test(file) ? false : undefined),
       rolldownOptions: {
         output: {
           codeSplitting: {
