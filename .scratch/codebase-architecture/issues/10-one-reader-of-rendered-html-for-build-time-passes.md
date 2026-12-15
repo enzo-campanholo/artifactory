@@ -255,6 +255,7 @@ Implemented option 3a (`htmlparser2@12.0.0`, MIT, in `design-system/package.json
 - `4c18630` refactor(html-reader): migrate look, verify-browser and html-validate to html-reader
 - `d77afa1` test(check): cover previously silent HTML reader paths at seam 1
 - `8911077` perf(html-reader): stream chunks for early exit and reuse per-page tokens in build
+- `e605368` fix(stage): check Astro.slots.has before rendering default slot
 - closing commit on this ticket
 
 **What changed:**
