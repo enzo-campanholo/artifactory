@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { findPackageJSON } from "node:module";
 import { join, relative } from "node:path";
-import { diagramFonts } from "@artifactory/design-system/diagram-fonts";
+import { diagramFonts, inFrameFont } from "@artifactory/design-system/diagram-fonts";
 import { D2, type CompileOptions, type Diagram } from "@d2lang/d2";
 import type { Failure, Report } from "./check-failure.ts";
 
@@ -61,7 +61,8 @@ export function diagrams(root: string, report: Report) {
       const file = relative(root, path);
       const source = await readFile(path, "utf8");
       const exported = await renderCached(file, source, kind).then(
-        ({ svgs, ast }) => {
+        ({ svgs: drawn, ast }) => {
+          const svgs = drawn.map(inFrameFont);
           for (const refusal of refusalsIn(ast)) {
             report({ file, ...refusal, ruleId: "d2", skillSection: "Diagrams and figures" });
           }

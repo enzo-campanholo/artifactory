@@ -8,27 +8,10 @@ const standardStyle =
   ".d2-svg .connection{stroke-linejoin:miter;stroke-linecap:square}</style>";
 
 export function drawInStandard(svg: string): string {
-  return withSquareElbows(withoutMotion(useFrameFont(paintWithTokens(svg)))).replace(
+  return withSquareElbows(withoutMotion(paintWithTokens(svg))).replace(
     /<svg class="[^"]*\bd2-svg\b[^"]*"[^>]*>/,
     (root) => `${root}${standardStyle}`,
   );
-}
-
-// D2 embeds a base64 WOFF of every face it uses in every diagram. Regular, bold and semibold are
-// the page's own frame face (`Archivo Variable` at 88% width, 500 and 700), already loaded once
-// for the document, so pointing those rules at the frame tokens drops the duplicate font copies.
-// Italic and mono stay embedded because the page doesn't load Archivo italic or D2's code face.
-function useFrameFont(svg: string): string {
-  return svg
-    .replace(
-      /@font-face\s*\{\s*font-family:\s*"?d2-[\w-]+-font-(?:regular|bold|semibold)"?;\s*src:\s*url\("?data:application\/font-woff;base64,[\w+/=]+"?\);\s*\}/g,
-      "",
-    )
-    .replace(
-      /font-family:\s*"d2-[\w-]+-font-(regular|bold|semibold)";/g,
-      (_rule, face: string) =>
-        `font-family:var(--font-frame);font-stretch:var(--font-stretch-frame);font-weight:var(--font-weight-${face === "regular" ? "frame" : "frame-strong"});`,
-    );
 }
 
 // D2 rounds a connection's bend with `S`, whose control point is the corner, so a line to it and

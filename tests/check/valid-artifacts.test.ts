@@ -151,6 +151,7 @@ const diagramsAndFigures = {
     'import emElk from "./em-elk.d2";',
     'import emDagre from "./em-dagre.d2";',
     'import organelas from "./organelas.d2";',
+    'import area from "./area.d2";',
     'import celula from "./celula.svg?raw";',
     "",
     '<Diagram src={fluxo} alt="Fluxo" />',
@@ -163,6 +164,8 @@ const diagramsAndFigures = {
     "",
     '<Diagram src={organelas} alt="O núcleo transcreve para o citoplasma" />',
     "",
+    '<Diagram src={area} alt="A área de um círculo de raio 3 cm" />',
+    "",
     '<Figure src={celula} alt="Uma célula com núcleo" />',
     "",
     "![Uma foto](./foto.png)",
@@ -173,6 +176,7 @@ const diagramsAndFigures = {
   "artifacts/celula/em-dagre.d2": `vars: { d2-config: { layout-engine: dagre } }\n${threeStepChain}`,
   "artifacts/celula/organelas.d2":
     "célula: {\n  núcleo -> citoplasma: transcrição\n  núcleo -> ribossomo\n}\n",
+  "artifacts/celula/area.d2": "raio -> área: πr² ≈ 28.27 cm²\n",
   "artifacts/celula/celula.svg": [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 80">',
@@ -2150,10 +2154,11 @@ describe("a repo of valid artifacts, one renamed twice and back, and two just sc
         "Fluxo em ELK",
         "Fluxo em dagre",
         "O núcleo transcreve para o citoplasma",
+        "A área de um círculo de raio 3 cm",
         "Uma célula com núcleo",
       ]);
       const hiddenGroups = page.match(/role="img"[^>]*>\s*<g aria-hidden="true"/g) ?? [];
-      expect(hiddenGroups).toHaveLength(6);
+      expect(hiddenGroups).toHaveLength(7);
       expect(page).toContain("início");
       expect(page).toContain('class="fill-tint stroke-accent"');
       expect(page, "a page whose drawings use no swatches").not.toContain("<pattern");
@@ -2200,16 +2205,21 @@ describe("a repo of valid artifacts, one renamed twice and back, and two just sc
       for (const path of connections) expect(path, "no rounded bend").not.toContain("S");
     });
 
-    it("sets diagram labels in the frame's face, Archivo, at 500 or 700, reusing the page's font", async () => {
-      const page = await builtPage("celula");
-      expect(diagramFaces(page)).toEqual(["Archivo 500 italic"]);
-      expect(page).toContain(
+    it("sets diagram labels in the frame's face, Archivo, at 500 or 700, reusing the page's font where it draws every character", async () => {
+      const boards = (await builtPage("celula")).split("data-d2-version").slice(1);
+      const latin = boards.find((board) => board.includes("transcrição")) ?? "";
+      expect(diagramFaces(latin)).toEqual(["Archivo 500 italic"]);
+      expect(latin).toContain(
         "font-family:var(--font-frame);font-stretch:var(--font-stretch-frame);font-weight:var(--font-weight-frame);",
       );
-      expect(page).toContain(
+      expect(latin).toContain(
         "font-family:var(--font-frame);font-stretch:var(--font-stretch-frame);font-weight:var(--font-weight-frame-strong);",
       );
-      expect(page).not.toMatch(/font-family:\s*"?d2-[\w-]+-font-(?:regular|bold|semibold)"?/);
+      expect(latin).not.toMatch(/font-family:\s*"?d2-[\w-]+-font-(?:regular|bold|semibold)"?/);
+      // The page's Archivo draws no π or ≈, so this diagram keeps the faces D2 embedded.
+      const greek = boards.find((board) => board.includes("πr² ≈ 28.27 cm²")) ?? "";
+      expect(diagramFaces(greek)).toEqual(["Archivo 500 italic", "Archivo 700"]);
+      expect(greek).not.toContain("var(--font-frame)");
     });
 
     it("gives each drawing that uses swatches its hatchings, a Stage's also muted, wiped and both for its marks and hover, which its swatches reach and no other drawing on the page repeats", async () => {
