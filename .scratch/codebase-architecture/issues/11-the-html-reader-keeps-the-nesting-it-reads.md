@@ -1,6 +1,6 @@
 # 11: The HTML reader keeps the nesting it reads
 
-Status: needs-triage
+Status: ready-for-agent
 
 Source: [ticket 10](10-one-reader-of-rendered-html-for-build-time-passes.md)'s 2026-12-15 verification comment.
 
@@ -19,3 +19,7 @@ The regex reader ticket 10 replaced got this nesting right. Nothing the site bui
 - [ ] `pnpm check` passes on the closing commit, with `applicability: current`.
 
 ## Comments
+
+### 2026-12-15: approved
+
+**Approved:** fix it now, with the checklist above. The orchestrator recommended it, and the owner agreed in the orchestrator thread on 2026-12-15.
