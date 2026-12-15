@@ -207,3 +207,17 @@ Tried and rejected, per the ticket: dynamic `import()` of `eye-motion` (Vite hel
 - **Font build not reproducible.** Subsetting ran as inline Python heredocs under `nix shell` in `.look/perf/fonts-exp/` (only the `.woff2` outputs remain). No script is saved.
 - **Disk full.** The `tests/worker` run logged `D1_ERROR: disk full` (SQLITE_CONSTRAINT) while the tests still passed 36 of 36. Not investigated. Check disk space before the full check.
 - **Formatting.** This handoff was not run through Prettier; the session's `node` and `pnpm` are off-limits here. Run `prettier --write` on this ticket before the full check.
+
+### 2026-12-15: handoff (continuation, in progress)
+
+Owner: the continuation implementation session; no delegated agents.
+Where: `/home/isolino/.t3/worktrees/artifactory-oss/t3-61ff7f2e-d241cd0f7948c775`, `t3/performance-pass`, HEAD `52a8fcc`.
+Done, one commit each:
+
+- `7f8b2d0`: the ESLint error in `design-system/src/state.ts`, and ESLint kept out of `.look/`.
+- `d24d232`: Archivo sets the frame again. `1c880bc` gave its latin face `font-weight: 500 800; font-stretch: 72% 88%`, Chrome joins unicode-range faces only when those descriptors match, and the whole frame was set in the system fallback. The new cut keeps the default master (`wdth=62:100`), so advances are identical at every instance used.
+- `996091d`: first paint waits for the artifact's scripts again (Neon's `expect` + inline painter reverted: mobile CLS, slower unthrottled).
+- `76f0acb`: a Stage loads its custom build on connect again (lazy loading made the first press 182 ms instead of 13 ms).
+- `52a8fcc`: STIX Two Math. `1c880bc`'s split left large operators, stretchy brackets and braces outside the core at text size (MathML reads variants from the first font only), and two faces in one family cost +13–17% unthrottled layout. The core now takes in every code point with MATH variants; the full font is a family of its own.
+
+Running: the full `c6bf21d` vs HEAD compare (`.look/perf/final-compare.txt`). Next: bytes (`.look/perf/bytes.ts`), build time, pixel diff, rewrite this ticket's tables, full check.
