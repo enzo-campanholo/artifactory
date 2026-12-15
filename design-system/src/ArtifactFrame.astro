@@ -882,6 +882,36 @@ const unansweredResume = {
       white-space: nowrap;
     }
 
+    /* A screen under 20rem, which only a large default font makes (320 px is 20rem at 16px), can't
+       hold the position beside Next question, nor Next question's label on one line: the bar
+       takes two lines, the position whole on the first and Next question on the right of the
+       second, its label wrapping inside its box. */
+    @media (width < 20rem) {
+      :root:has(.artifact) {
+        --artifact-bar-size: calc(
+          2 * var(--target) + 2 * var(--inset) + var(--rule-heavy) + env(safe-area-inset-bottom)
+        );
+      }
+
+      .artifact-bar {
+        flex-wrap: wrap;
+        row-gap: 0;
+
+        > [data-action="next-question"] {
+          flex-shrink: 1;
+          white-space: normal;
+        }
+      }
+
+      .artifact-bar-contents {
+        display: flex;
+        flex-basis: 100%;
+        align-items: center;
+        line-height: var(--line-height-frame);
+        white-space: normal;
+      }
+    }
+
     .artifact-sheet {
       box-sizing: border-box;
       inline-size: 100%;

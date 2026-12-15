@@ -304,10 +304,13 @@
     font-weight: var(--font-weight-frame);
     line-height: var(--line-height-frame);
 
+    /* The row is a container so its number never widens it past the column, as it did at a large
+       default font. */
     > li {
+      container: revisit-row / inline-size;
       position: relative;
-      display: grid;
-      grid-template-columns: 8.75rem 1fr;
+      display: flex;
+      flex-wrap: wrap;
       align-content: center;
       align-items: baseline;
       gap: 0 var(--space-3);
@@ -319,6 +322,24 @@
 
       &[hidden] {
         display: none;
+      }
+
+      > a {
+        flex: none;
+        inline-size: 8.75rem;
+      }
+
+      > span {
+        flex: 1;
+      }
+
+      /* Beside the number the section keeps at least 5.25rem. A narrower row, which only a large
+         default font makes (at 16px no row from 320 px up is under 16rem), sets the section
+         under the number. */
+      @container revisit-row (width < 15rem) {
+        > a {
+          flex-basis: 100%;
+        }
       }
     }
 

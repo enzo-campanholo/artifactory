@@ -33,13 +33,12 @@
     margin-inline: var(--space-2);
   }
 
-  /* The button's label still wraps inside its box; only the break after it is ruled out. */
+  /* One run, so no break comes after the action; where the line can't hold the action and its
+     " · ", the action's label wraps inside its box and leaves the " · " room beside it. */
   .state-notice-joined {
-    white-space: nowrap;
-
-    > .state-notice-action {
-      white-space: normal;
-    }
+    display: inline-flex;
+    align-items: baseline;
+    max-inline-size: 100%;
   }
 
   /* The negative margin lays the padding over the separator's margin, so the dot sits evenly
