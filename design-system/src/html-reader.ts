@@ -137,7 +137,7 @@ export function scanHtml(html: string): HtmlToken[] {
         if (openRaw !== undefined) return;
         const start = parser.startIndex;
         const end = parser.endIndex;
-        if (pendingText !== undefined && pendingText.depth === depth) {
+        if (pendingText?.depth === depth) {
           pendingText.end = end;
           pendingText.decoded += chunk;
         } else {

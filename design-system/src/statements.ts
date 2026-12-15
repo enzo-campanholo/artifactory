@@ -158,8 +158,7 @@ interface CitationLink {
 }
 
 function hasClass(attributes: ReadonlyMap<string, string>, name: string): boolean {
-  const value = attributes.get("class");
-  return value !== undefined && value.trim().split(/\s+/).includes(name);
+  return attributes.get("class")?.trim().split(/\s+/).includes(name) === true;
 }
 
 // A statement's number is the one the frame wrote on its first child, and a statement elsewhere has
@@ -188,7 +187,7 @@ function scanStatements(content: string): {
   for (const token of scanHtml(content)) {
     if (token.kind === "close") {
       if (openProofs.at(-1)?.depth === token.depth) openProofs.pop();
-      if (openNumberSlot !== undefined && token.depth === openNumberSlot.depth) {
+      if (openNumberSlot?.depth === token.depth) {
         numberSlots.push({
           id: openNumberSlot.id,
           innerStart: openNumberSlot.innerStart,
@@ -196,7 +195,7 @@ function scanStatements(content: string): {
         });
         openNumberSlot = undefined;
       }
-      if (openCitation !== undefined && token.depth === openCitation.depth) {
+      if (openCitation?.depth === token.depth) {
         citations.push({
           to: openCitation.to,
           openStart: openCitation.openStart,
@@ -332,9 +331,7 @@ export function pageStatements(html: string): {
 } {
   const { inOrder, statements, proofs, numberSlots, unresolvedCitations } = scanStatements(html);
   const numbered = new Set(
-    numberSlots.flatMap(({ id, innerStart, innerEnd }) =>
-      innerEnd > innerStart ? [id] : [],
-    ),
+    numberSlots.flatMap(({ id, innerStart, innerEnd }) => (innerEnd > innerStart ? [id] : [])),
   );
   return {
     statements: inOrder.map(({ id, kind, solution }) => ({

@@ -1,6 +1,10 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { applyReplacements, scanHtml, type Replacement } from "@artifactory/design-system/html-reader";
+import {
+  applyReplacements,
+  scanHtml,
+  type Replacement,
+} from "@artifactory/design-system/html-reader";
 import type { BuiltArtifact, BuiltPage } from "./built-output.ts";
 import type { Failure } from "./check-failure.ts";
 
@@ -28,7 +32,7 @@ function held(html: string): Held {
     return { problem: "no `</head>` to move the artifact page's scripts into" };
   }
   const scripts = tokens.filter(
-    (token) =>
+    (token): token is Extract<(typeof tokens)[number], { kind: "raw" }> =>
       token.kind === "raw" &&
       token.name === "script" &&
       token.start > headClose.end &&

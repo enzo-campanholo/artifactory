@@ -3,6 +3,7 @@ import { lstatSync, mkdirSync, realpathSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
+import { applyReplacements, scanHtml } from "@artifactory/design-system/html-reader";
 import { HtmlValidate, Parser, type ConfigData, type Message } from "html-validate";
 import { readEntry } from "../../../src/artifacts.ts";
 import type { Failure } from "../../../src/check-failure.ts";
@@ -35,18 +36,37 @@ const configDigest = createHash("sha256")
   .update(JSON.stringify(config))
   .digest("hex");
 
-const artifactPage = /<html\b[^>]*\sdata-artifact-id=/;
-const buildIdAttribute =
-  /data-build-id="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"/;
+const buildIdUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const maxCachedPages = 512;
+
+function htmlOpenTag(html: string) {
+  for (const token of scanHtml(html)) {
+    if (token.kind === "open" && token.name === "html") return token;
+  }
+  return undefined;
+}
+
+function isArtifactPage(html: string): boolean {
+  return htmlOpenTag(html)?.attributes.has("data-artifact-id") === true;
+}
 
 function pageDigest(html: string): string {
   // Each astro build stamps a fresh UUID into `data-build-id`; normalize only a valid UUID so
   // malformed attribute values still validate fresh.
-  const normalized = html.replace(
-    buildIdAttribute,
-    'data-build-id="00000000-0000-0000-0000-000000000000"',
-  );
+  const htmlTag = htmlOpenTag(html);
+  const buildId = htmlTag?.attributes.get("data-build-id");
+  const normalized =
+    htmlTag !== undefined && buildId !== undefined && buildIdUuid.test(buildId)
+      ? applyReplacements(html, [
+          {
+            start: htmlTag.start,
+            end: htmlTag.end + 1,
+            text: html
+              .slice(htmlTag.start, htmlTag.end + 1)
+              .replace(buildId, "00000000-0000-0000-0000-000000000000"),
+          },
+        ])
+      : html;
   return createHash("sha256").update(configDigest).update("\0").update(normalized).digest("hex");
 }
 
@@ -118,7 +138,7 @@ export const htmlValidation: Step = {
         continue;
       }
       failures.push(
-        ...(artifactPage.test(html)
+        ...(isArtifactPage(html)
           ? await artifactFailures(root, page, html, messages)
           : messages.map((message) => platformFailure(page, message))),
       );

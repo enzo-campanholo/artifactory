@@ -103,7 +103,7 @@ function scanMathOnPage(html: string, characters: Set<number>): boolean {
       if (mi !== undefined) mi.text += token.decoded;
       continue;
     }
-    if (mi !== undefined && token.depth === mi.depth) {
+    if (mi?.depth === token.depth) {
       const symbols = Array.from(mi.text.trim());
       if (symbols.length === 1) {
         const italic = mathAutoItalic(symbols[0]?.codePointAt(0) ?? 0);

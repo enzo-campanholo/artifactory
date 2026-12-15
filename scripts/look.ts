@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { readFile, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import type { ElementHandle, Page, SerializedAXNode } from "puppeteer-core";
+import { scanHtml } from "@artifactory/design-system/html-reader";
 import type { StageHost } from "@artifactory/design-system/stage-on-page";
 import { kebabCase } from "../src/artifacts.ts";
 import {
@@ -193,7 +194,11 @@ await new Promise<void>((done, reject) => {
 await rm(join(root, folder), { recursive: true, force: true });
 const dist = resolve("dist");
 const html = await readFile(join(dist, slug, "index.html"), "utf8");
-const language = /<html\b[^>]*\blang=["']([^"']+)["']/.exec(html)?.[1] ?? "";
+const htmlTag = scanHtml(html).find((token) => token.kind === "open" && token.name === "html");
+const language = htmlTag?.kind === "open" ? htmlTag.attributes.get("lang") : undefined;
+if (language !== "en" && language !== "pt-BR") {
+  fail("built artifact must have document language en or pt-BR");
+}
 const report: BrowserReport = {
   schemaVersion: 1,
   output: await outputIdentity(dist),

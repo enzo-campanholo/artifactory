@@ -1,5 +1,6 @@
 import { readFile, rm, stat } from "node:fs/promises";
 import { resolve, join } from "node:path";
+import { scanHtml } from "@artifactory/design-system/html-reader";
 import type { Page } from "puppeteer-core";
 import {
   assertCase,
@@ -51,16 +52,25 @@ try {
     `missing built page: ${join(dist, slug, "index.html")}; build it before running this command`,
   );
 }
-const language = /<html\b[^>]*\blang=["']([^"']+)["']/.exec(html)?.[1];
+const tokens = scanHtml(html);
+const htmlTag = tokens.find((token) => token.kind === "open" && token.name === "html");
+const language = htmlTag?.kind === "open" ? htmlTag.attributes.get("lang") : undefined;
 if (language !== "en" && language !== "pt-BR")
   invalid("built artifact must have document language en or pt-BR");
-const moduleTags = [...html.matchAll(/<script\b[^>]*>/g)]
-  .map(([tag]) => tag)
-  .filter((tag) => /\btype=["']module["']/.test(tag) && /\bblocking=["']render["']/.test(tag));
+const moduleSources = tokens.flatMap((token) => {
+  if (
+    token.kind !== "raw" ||
+    token.name !== "script" ||
+    token.attributes.get("type")?.toLowerCase() !== "module" ||
+    token.attributes.get("blocking")?.toLowerCase() !== "render"
+  ) {
+    return [];
+  }
+  const src = token.attributes.get("src");
+  return src?.startsWith("/") === true ? [src] : [];
+});
 let modulePath: string | undefined;
-for (const tag of moduleTags) {
-  const src = /\bsrc=["']([^"']+)["']/.exec(tag)?.[1];
-  if (!src?.startsWith("/")) continue;
+for (const src of moduleSources) {
   let source: string;
   try {
     source = await readFile(join(dist, new URL(src, "http://built.local").pathname), "utf8");

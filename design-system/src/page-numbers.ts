@@ -22,7 +22,8 @@ export function withSectionAndClauseNumbers(content: string): string {
   for (const token of scanHtml(content)) {
     if (token.kind !== "open") continue;
     const { name, attributes, depth, insertAt } = token;
-    if (statementNumber !== undefined && depth === 1) numbers.push(numberAt(insertAt, statementNumber));
+    if (statementNumber !== undefined && depth === 1)
+      numbers.push(numberAt(insertAt, statementNumber));
     statementNumber = undefined;
     if (depth === 0 && name === "h2") {
       section += 1;
@@ -82,10 +83,7 @@ export function withEquationFigureAndDiagramNumbers(content: string): string {
     ) {
       equation += 1;
       numbers.push(numberAt(insertAt, String(equation)));
-    } else if (
-      name === "figure" &&
-      (classes.includes("figure") || classes.includes("diagram"))
-    ) {
+    } else if (name === "figure" && (classes.includes("figure") || classes.includes("diagram"))) {
       const kind = classes.includes("figure") ? "figure" : "diagram";
       drawings[kind] += 1;
       const count = String(drawings[kind]);
