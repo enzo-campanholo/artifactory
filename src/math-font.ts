@@ -7,6 +7,7 @@ import {
   mathFontFile,
   mathGreekAutohinterCharacters,
   mathSiteFamily,
+  mathStretchyCharacters,
   mathVariantCharacters,
 } from "@artifactory/design-system/math-font";
 import subsetFont from "subset-font";
@@ -28,11 +29,11 @@ const namedEntities: Record<string, string> = {
   nbsp: "\u00a0",
 };
 
-// Cuts STIX Two Math down to the characters rendered by every built page's formulas (plus every
-// stretchy/variant operator, space and FreeType's autohinter reference letters) and writes one
-// hashed WOFF2 asset for the whole site. Only pages that carry math switch to the stylesheet that
-// declares this face; pages without math keep the original stylesheet unchanged. The static core,
-// math alphabets and full font stay as fallbacks by `unicode-range` for characters outside the cut.
+// Runs once after every page is built so one shared cut covers all pages without a second math
+// font download on navigation. Declares a separate family ahead of `var(--font-math)` because two
+// faces sharing one family name trigger an extra formula relayout in Chrome and MathML reads
+// stretchy operators and MATH variants from the first font only; pages without math keep the
+// original stylesheet so they pay no extra CSS bytes.
 export async function cutMathFont(outDir: string, pages: BuiltPage[]): Promise<void> {
   const formulaCharacters = collectFormulaCharacters(pages);
   if (formulaCharacters.size === 0) return;
@@ -42,6 +43,7 @@ export async function cutMathFont(outDir: string, pages: BuiltPage[]): Promise<v
   const kept = new Set<number>([
     ...formulaCharacters,
     ...mathVariantCharacters(fullFont),
+    ...mathStretchyCharacters,
     ...mathAutohinterCharacters,
     ...(hasGreek ? mathGreekAutohinterCharacters : []),
   ]);

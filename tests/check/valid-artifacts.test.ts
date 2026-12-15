@@ -1,7 +1,6 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { inflateSync } from "node:zlib";
-import { fontCharacters } from "@artifactory/design-system/math-font";
+import { brotliDecompressSync, inflateSync } from "node:zlib";
 import { parseFrontmatter } from "astro/markdown";
 import { Window } from "happy-dom";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -252,6 +251,104 @@ function diagramFaces(page: string): string[] {
     },
   );
   return [...new Set(faces)].sort();
+}
+
+// Independent WOFF2 cmap reader from the WOFF 2.0 and OpenType specs so the test does not rely on
+// production's own font-table parser to verify font coverage.
+function woff2Cmap(font: Buffer): Buffer {
+  if (font.toString("latin1", 0, 4) !== "wOF2") throw new Error("not a WOFF2 font");
+  const count = font.readUInt16BE(12);
+  let pos = 48;
+  const u128 = () => {
+    let n = 0;
+    for (let i = 0; i < 5; i += 1) {
+      const b = font.readUInt8(pos++);
+      n = n * 128 + (b & 0x7f);
+      if ((b & 0x80) === 0) return n;
+    }
+    throw new Error("invalid WOFF2 UIntBase128");
+  };
+  let streamOffset = 0;
+  let cmapRange: { start: number; length: number } | undefined;
+  for (let i = 0; i < count; i += 1) {
+    const flags = font.readUInt8(pos++);
+    const tagIndex = flags & 0x3f;
+    const customTag = tagIndex === 0x3f ? font.toString("latin1", pos, pos + 4) : "";
+    if (tagIndex === 0x3f) pos += 4;
+    const version = flags >> 6;
+    const origLength = u128();
+    // In WOFF2's Known Table Tags list, `cmap` is index 0, `glyf` is 10 and `loca` is 11.
+    const hasTransformLength = tagIndex === 10 || tagIndex === 11 ? version === 0 : version !== 0;
+    const storedLength = hasTransformLength ? u128() : origLength;
+    if (tagIndex === 0 || customTag === "cmap") {
+      cmapRange = { start: streamOffset, length: storedLength };
+    }
+    streamOffset += storedLength;
+  }
+  if (cmapRange === undefined) throw new Error("WOFF2 font has no cmap table");
+  return brotliDecompressSync(font.subarray(pos)).subarray(
+    cmapRange.start,
+    cmapRange.start + cmapRange.length,
+  );
+}
+
+function cmapFormat12(cmap: Buffer, offset: number): Set<number> {
+  const points = new Set<number>();
+  const groups = cmap.readUInt32BE(offset + 12);
+  for (let g = 0; g < groups; g += 1) {
+    const start = cmap.readUInt32BE(offset + 16 + g * 12);
+    const end = cmap.readUInt32BE(offset + 20 + g * 12);
+    const glyph = cmap.readUInt32BE(offset + 24 + g * 12);
+    for (let code = start; code <= end; code += 1) {
+      if (glyph + (code - start) !== 0) points.add(code);
+    }
+  }
+  return points;
+}
+
+function cmapFormat4(cmap: Buffer, offset: number): Set<number> {
+  const points = new Set<number>();
+  const segCount = cmap.readUInt16BE(offset + 6) / 2;
+  const endsAt = offset + 14;
+  const startsAt = endsAt + segCount * 2 + 2;
+  const deltasAt = startsAt + segCount * 2;
+  const offsetsAt = deltasAt + segCount * 2;
+  for (let s = 0; s < segCount; s += 1) {
+    const start = cmap.readUInt16BE(startsAt + s * 2);
+    const end = cmap.readUInt16BE(endsAt + s * 2);
+    const delta = cmap.readInt16BE(deltasAt + s * 2);
+    const roPos = offsetsAt + s * 2;
+    const ro = cmap.readUInt16BE(roPos);
+    for (let code = start; code <= end && code !== 0xffff; code += 1) {
+      const raw = ro === 0 ? code : cmap.readUInt16BE(roPos + ro + (code - start) * 2);
+      const glyph = ro !== 0 && raw === 0 ? 0 : (raw + delta) & 0xffff;
+      if (glyph !== 0) points.add(code);
+    }
+  }
+  return points;
+}
+
+function woff2CodePoints(font: Buffer): Set<number> {
+  const cmap = woff2Cmap(font);
+  const subtables = Array.from({ length: cmap.readUInt16BE(2) }, (_, i) => ({
+    platform: cmap.readUInt16BE(4 + i * 8),
+    encoding: cmap.readUInt16BE(6 + i * 8),
+    offset: cmap.readUInt32BE(8 + i * 8),
+  }));
+  const f12 = subtables.find(
+    (s) =>
+      ((s.platform === 3 && s.encoding === 10) ||
+        (s.platform === 0 && (s.encoding === 4 || s.encoding === 6))) &&
+      cmap.readUInt16BE(s.offset) === 12,
+  );
+  if (f12 !== undefined) return cmapFormat12(cmap, f12.offset);
+  const f4 = subtables.find(
+    (s) =>
+      ((s.platform === 3 && s.encoding === 1) || (s.platform === 0 && s.encoding <= 3)) &&
+      cmap.readUInt16BE(s.offset) === 4,
+  );
+  if (f4 === undefined) throw new Error("WOFF2 cmap has no Unicode format 4 or 12 subtable");
+  return cmapFormat4(cmap, f4.offset);
 }
 
 const stage = {
@@ -1994,10 +2091,21 @@ describe("a repo of valid artifacts, one renamed twice and back, and two just sc
       expect(siteFont.byteLength).toBeLessThan(coreFont.byteLength);
 
       const siteRange = rangeOf(siteFace ?? "");
-      const siteChars = fontCharacters(siteFont);
-      // Built formulas (`v_{média} = Δs/Δt`, `área = πr²`, `𝒮`), math-auto italic letters,
-      // stretchy operators not written in any formula, space and autohinter reference letters.
-      for (const symbol of Array.from("𝑣𝑠𝑡𝑟𝜋Δéá𝒮2= ∑∫⨁⟦⏞CHx")) {
+      const siteChars = woff2CodePoints(siteFont);
+      // Expected coverage from independent spec sources:
+      // - built formulas (`v_{média} = Δs/Δt`, `área = πr²`, `𝒮`) and math-auto italic letters;
+      // - space (U+0020) and every Latin and Greek FreeType autohinter reference letter;
+      // - OpenType MATH variant operators and W3C MathML Core `stretchy` operators (including
+      //   ones STIX Two Math gives a glyph for without MATH variants, both inside and outside the
+      //   static core).
+      const expectedInCut = [
+        ...Array.from("𝑣𝑠𝑡𝑟𝜋Δéá𝒮2="),
+        ...Array.from(" CEHLOQSTUZbcdefghijknopqrsuvxyz"),
+        ...Array.from("ΒΓΔΕΖΘΞΟΩαβγδεζηθιλμξοπρστφχψω"),
+        ...Array.from("∑∫⨁⟦⏞"),
+        ...Array.from("^~¯↚↛⇌〈〉⟵⟶⟷⟸⟹⟺ˆˇˉˍ˜↞↠⟮⟯"),
+      ];
+      for (const symbol of expectedInCut) {
         const code = symbol.codePointAt(0) ?? 0;
         expect(siteRange(code), `${symbol} in site unicode-range`).toBe(true);
         expect(siteChars.has(code), `${symbol} in site font cmap`).toBe(true);
@@ -2019,7 +2127,7 @@ describe("a repo of valid artifacts, one renamed twice and back, and two just sc
         );
         expect(matchingFace, `${symbol} covered by ${expectedFamily}`).toBeDefined();
         const fallbackFont = await readFile(join(assets, fileOf(matchingFace ?? "")));
-        expect(fontCharacters(fallbackFont).has(code), `${symbol} in ${expectedFamily} cmap`).toBe(
+        expect(woff2CodePoints(fallbackFont).has(code), `${symbol} in ${expectedFamily} cmap`).toBe(
           true,
         );
       }
