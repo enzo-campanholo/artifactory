@@ -49,6 +49,8 @@ function ownMark(submitter: HTMLElement | null): Mark | undefined {
 export class QuestionAnswer {
   readonly #element: HTMLElement;
   readonly #response: QuestionResponse;
+  #cachedStore: Store | undefined;
+  #cachedQuestion: NumberedQuestion | undefined;
 
   constructor(element: HTMLElement, response: QuestionResponse) {
     this.#element = element;
@@ -63,8 +65,12 @@ export class QuestionAnswer {
     return this.#response.readResponse();
   }
 
+  currentAnswer(store: Store): PageAnswer | undefined {
+    return store.answers.get(this.#question(store).id);
+  }
+
   unanswered(store: Store): boolean {
-    return store.answers.get(this.#question(store).id) === undefined;
+    return this.currentAnswer(store) === undefined;
   }
 
   save(store: Store, submitter: HTMLElement | null) {
@@ -109,11 +115,16 @@ export class QuestionAnswer {
   }
 
   #question(store: Store): NumberedQuestion {
+    if (this.#cachedStore === store && this.#cachedQuestion !== undefined) {
+      return this.#cachedQuestion;
+    }
     const question = store.answers.questions.find(
       ({ id }) => id === this.#element.dataset.questionId,
     );
     if (question === undefined)
       throw new Error(`${this.#element.localName} isn't one of the page's questions`);
+    this.#cachedStore = store;
+    this.#cachedQuestion = question;
     return question;
   }
 }

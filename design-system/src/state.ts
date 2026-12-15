@@ -169,6 +169,42 @@ function stoppingPoint(
   return questions.slice(lastAnswered + 1).find(unanswered) ?? questions.find(unanswered);
 }
 
+function cloneJson(value: Json): Json {
+  if (value === null || typeof value !== "object") return value;
+  if (Array.isArray(value)) return value.map(cloneJson);
+  const copy: { [key: string]: Json } = {};
+  for (const [key, item] of Object.entries(value)) copy[key] = cloneJson(item);
+  return copy;
+}
+
+function cloneQuestion(question: NumberedQuestion): NumberedQuestion {
+  return question.key === undefined
+    ? { id: question.id, kind: question.kind, number: question.number }
+    : {
+        id: question.id,
+        kind: question.kind,
+        key: cloneJson(question.key),
+        number: question.number,
+      };
+}
+
+function cloneSavedAnswer(answer: SavedAnswer): SavedAnswer {
+  return {
+    questionId: answer.questionId,
+    response: cloneJson(answer.response),
+    mark: answer.mark,
+    answeredAt: answer.answeredAt,
+  };
+}
+
+function cloneAttempt(attempt: SavedAttempt): SavedAttempt {
+  return {
+    id: attempt.id,
+    startedAt: attempt.startedAt,
+    answers: attempt.answers.map(cloneSavedAnswer),
+  };
+}
+
 function createStore(
   artifactId: string,
   contentHash: string,
@@ -177,6 +213,12 @@ function createStore(
   startFrom: SavedAttempt[],
 ): Store {
   const pageQuestions = numbered(questions);
+  const questionById = new Map(pageQuestions.map((question) => [question.id, question]));
+  let version = 0;
+  let shownCache: { version: number; value: ShownAttempt } | undefined;
+  let attemptsCache:
+    | { version: number; value: { attempt: SavedAttempt; shown: boolean; finished: boolean }[] }
+    | undefined;
   let checked = false;
   let actedBeforeCheck = false;
   let loadInFlight = false;
@@ -197,6 +239,7 @@ function createStore(
   let beforeStartOver: { attemptId: string; answers: Map<string, PageEntry> } | undefined;
   const listeners = new Set<() => void>();
   const changed = () => {
+    version += 1;
     for (const listener of listeners) listener();
   };
 
@@ -283,6 +326,7 @@ function createStore(
   }
 
   function showFirst(state: SavedAttempt[]) {
+    version += 1;
     answers.clear();
     shownAttemptId = crypto.randomUUID();
     attempts = state;
@@ -384,34 +428,56 @@ function createStore(
         return { ...notices, lostAnswers: [...notices.lostAnswers] };
       },
       get attempts() {
-        return attempts.map((attempt) => ({
-          ...structuredClone(attempt),
-          shown: attempt.id === shownAttemptId,
-          finished: summarize(attempt.answers, questions).finished,
+        if (attemptsCache?.version !== version) {
+          attemptsCache = {
+            version,
+            value: attempts.map((attempt) => ({
+              attempt,
+              shown: attempt.id === shownAttemptId,
+              finished: summarize(attempt.answers, questions).finished,
+            })),
+          };
+        }
+        return attemptsCache.value.map(({ attempt, shown, finished }) => ({
+          ...cloneAttempt(attempt),
+          shown,
+          finished,
         }));
       },
       get questions() {
-        return structuredClone(pageQuestions);
+        return pageQuestions.map(cloneQuestion);
       },
       get shownAttempt() {
-        const onPage = [...answers.values()];
-        const saved = onPage.filter(
-          ({ status }) => status === "saved" || status === "answered-elsewhere",
-        );
-        const { marks, score } = summarize(saved, questions);
+        if (shownCache?.version !== version) {
+          const onPage = [...answers.values()];
+          const saved = onPage.filter(
+            ({ status }) => status === "saved" || status === "answered-elsewhere",
+          );
+          const { marks, score } = summarize(saved, questions);
+          shownCache = {
+            version,
+            value: {
+              progress: summarize(onPage, questions).progress,
+              score,
+              toRevisit: toRevisit(pageQuestions, marks),
+              stoppingPoint: stoppingPoint(pageQuestions, ({ id }) => answers.has(id)),
+            },
+          };
+        }
+        const { progress, score, toRevisit: wrong, stoppingPoint: stopped } = shownCache.value;
         return {
-          progress: summarize(onPage, questions).progress,
+          progress: { ...progress },
           score,
-          toRevisit: structuredClone(toRevisit(pageQuestions, marks)),
-          stoppingPoint: structuredClone(stoppingPoint(pageQuestions, ({ id }) => answers.has(id))),
+          toRevisit: wrong.map(cloneQuestion),
+          stoppingPoint: stopped === undefined ? undefined : cloneQuestion(stopped),
         };
       },
       get(questionId) {
-        const question = pageQuestions.find(({ id }) => id === questionId);
+        const question = questionById.get(questionId);
         const answer = answers.get(questionId);
         if (question === undefined || answer === undefined) return undefined;
         return {
-          response: answer.response,
+          response: cloneJson(answer.response),
           mark: currentMark(question, answer),
           status: answer.status,
         };

@@ -467,3 +467,40 @@ test("a failed refresh keeps the answers shown, with no load-failed notice", asy
   expect(store.answers.notices.loadFailed).toBe(false);
   expect(store.answers.get("river")).toEqual({ response: 3, mark: "wrong", status: "saved" });
 });
+
+test("mutating objects read from the store doesn't change what the store holds", async () => {
+  const transport = seededTransport([earlierAttempt]);
+  const store = openPage(transport);
+  await checked(store);
+
+  const questions = store.answers.questions;
+  const firstQuestion = questions[0];
+  if (firstQuestion !== undefined) firstQuestion.number = 999;
+  questions.pop();
+
+  const shown = store.answers.shownAttempt;
+  shown.progress.answered = 999;
+  shown.toRevisit.pop();
+  if (shown.stoppingPoint !== undefined) shown.stoppingPoint.number = 999;
+
+  const attempts = store.answers.attempts;
+  attempts[0]?.answers.pop();
+  attempts.pop();
+
+  const notices = store.answers.notices;
+  notices.loadFailed = true;
+  notices.lostAnswers.push("capital");
+
+  expect(store.answers.questions.map(({ id, number }) => [id, number])).toEqual([
+    ["capital", 1],
+    ["river", 2],
+    ["bridge", 3],
+  ]);
+  expect(store.answers.shownAttempt.progress).toEqual({ answered: 1, total: 3 });
+  expect(store.answers.shownAttempt.toRevisit.map(({ id }) => id)).toEqual(["river"]);
+  expect(store.answers.shownAttempt.stoppingPoint?.number).toBe(3);
+  expect(store.answers.attempts).toHaveLength(1);
+  expect(store.answers.attempts[0]?.answers).toHaveLength(1);
+  expect(store.answers.notices.loadFailed).toBe(false);
+  expect(store.answers.notices.lostAnswers).toEqual([]);
+});

@@ -79,6 +79,20 @@ function boxReport(shown: readonly (ShownAnswer | undefined)[]): ShownAnswer | u
     : undefined;
 }
 
+function samePageAnswer(
+  previous: PageAnswer | undefined,
+  next: PageAnswer | undefined,
+): boolean {
+  if (previous === next) return true;
+  if (previous === undefined || next === undefined) return false;
+  return (
+    previous.status === next.status &&
+    previous.mark === next.mark &&
+    (previous.response === next.response ||
+      JSON.stringify(previous.response) === JSON.stringify(next.response))
+  );
+}
+
 // A question box: its form, Check, status and recovery line, driving the answers of the questions
 // it holds. Its one Check saves every unanswered one of them together.
 export abstract class QuestionBox extends HTMLElement {
@@ -86,6 +100,7 @@ export abstract class QuestionBox extends HTMLElement {
 
   #store: Store | undefined;
   #unsubscribe: (() => void) | undefined;
+  #lastAnswers: (PageAnswer | undefined)[] | undefined;
 
   // Coming back to the page, the browser restores what was written just before pageshow, with no
   // input event, and the store may show the question before or after that.
@@ -127,6 +142,7 @@ export abstract class QuestionBox extends HTMLElement {
     this.#unsubscribe?.();
     this.#unsubscribe = undefined;
     this.#store = undefined;
+    this.#lastAnswers = undefined;
   }
 
   #responsesChanged() {
@@ -150,8 +166,18 @@ export abstract class QuestionBox extends HTMLElement {
   }
 
   #show(store: Store) {
-    const focused = this.contains(document.activeElement) ? document.activeElement : null;
     const notShownYet = this.inert;
+    const current = this.answers.map((answer) => answer.currentAnswer(store));
+    if (
+      !notShownYet &&
+      this.#lastAnswers !== undefined &&
+      current.length === this.#lastAnswers.length &&
+      current.every((answer, index) => samePageAnswer(this.#lastAnswers?.[index], answer))
+    ) {
+      return;
+    }
+    this.#lastAnswers = current;
+    const focused = this.contains(document.activeElement) ? document.activeElement : null;
     this.inert = false;
     const reopened = this.answers.filter(
       (answer) => answer.showsAnswer && answer.unanswered(store),
