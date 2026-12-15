@@ -1,6 +1,6 @@
 # 01: Performance pass — cut client bytes and speed up load, paint and interaction
 
-Status: claimed
+Status: resolved
 Blocked by: None
 
 Source: the owner's 2026-12-14 performance pass request (`.scratch/stable-fast-better/spec.md`) and `.scratch/codebase-architecture/spec.md` › "For the performance pass".
@@ -336,3 +336,21 @@ Owner: the continuation implementation session; no delegated agents. Where: `t3/
 **Tables** at the top are now against `5c09f33`, with the private build's bytes and a mobile sample of five private artifacts. One flag stands: the mobile artifact owner's layout, +1.8%, explained as far as it goes above.
 
 Full `scripts/heavy pnpm check` on the final HEAD: 0 failures, `applicability: current`. The ticket stays `claimed` for review.
+
+### 2026-12-15: closed
+
+**Result:** merged into local `main` as `922bdd5`, after two independent Opus verifications. The first verified `81fec94`. The second verified `f67f738` together with the owner's private artifacts, and found the D2 kerning and the math alphabets above. Not pushed; the owner pushes.
+
+**Against the goals:**
+- **Bytes:** not halved. The Library, Drafts and artifact pages are 42.5–45.8% lighter (Brotli), and the 404 is 99.5% lighter. On the owner's private build every page is lighter, from 16.5% to 55%.
+- **Speed:** not 80% faster. On mobile, load is 32–36% faster, TTI 21–30% and first paint 16.5–18%. The 404's first paint is 66% faster. Unthrottled TTI is 5.5–13% faster.
+
+**Accepted by the orchestrator:**
+- The mobile artifact owner's layout is +1.8%. Task time is −1% and LoAF blocking −2% on that page. The relayout behind it comes 1.7 s earlier, when the math core arrives.
+- Code set in the Recursive instance differs from `main` by sub-pixel anti-aliasing only: advances are identical and page sizes unchanged.
+
+**Deferred:**
+- A long cache for hashed assets that applies only to 200 responses, for example set by the Worker. This is the owner's call.
+- Per-cluster coverage in `inFrameFont`, a theoretical case recorded above.
+
+**Follow-up:** the owner approved a site-wide build-time cut of the math font on 2026-12-15. It is `02-cut-the-math-font-to-the-site-s-formulas.md`.
