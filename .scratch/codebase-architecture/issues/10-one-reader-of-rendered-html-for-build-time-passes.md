@@ -209,7 +209,7 @@ Reasons:
 Option 3a and scope (a), as the owner chose (see the 2026-12-15 decision below).
 
 - [x] **Measure first, before any caller moves.** Install `htmlparser2` in `design-system`, write `html-reader.ts`'s `scanHtml` on it, and measure it over every built page of the public build and of the owner's private build (A/B in `/tmp`, as the performance pass did), against today's readers: wall time and peak memory. If it adds more than 0.5 s to the public build, more than 1.5 s to the private build, or more than 200 MB of peak memory to either, stop and report, so the orchestrator can switch to option 2 behind the same interface.
-- [x] `design-system/src/html-reader.ts` (`scanHtml`, `decodeHtmlEntities`, `applyReplacements`) backed by `htmlparser2`, build-time only.
+- [x] `design-system/src/html-reader.ts` (`scanHtml`, `applyReplacements`) backed by `htmlparser2`, build-time only. (`decodeHtmlEntities` was dropped: no caller needed it once `scanHtml` gives decoded text. See the 2026-12-15 verification comment.)
 - [x] Build-time question reading moves out of `question-markers.ts` into `question-html.ts`; `questionStartTags`'s attribute-order rule goes. No client bundle changes: every built page's JS files, requests and bytes are byte-identical before and after.
 - [x] Every build-time and script reader listed under option 2's "What moves" uses the reader, including `src/math-font.ts`, `stepper.ts:77` and `Stage.astro:655`. The other Satteri slot-HTML helpers (`split-at-rule.ts`, `list-items.ts`, `single-choice.ts`, `matching.ts`, `Proof.astro:49`) stay as they are.
 - [x] Option 1's seam-1 assertions for every path that is silent today, each red on a deliberately broken reader before green.
@@ -244,23 +244,23 @@ Implemented option 3a (`htmlparser2@12.0.0`, MIT, in `design-system/package.json
 
 **Commits:**
 
-- `ba5761b` ticket: claim 10, one reader of rendered HTML for build-time passes
-- `bad7091` feat(html-reader): add htmlparser2-backed reader and split build-time question reading
-- `b08e8ef` refactor(html-reader): migrate page-numbers and statements off html-tags
-- `e2ad736` refactor(html-reader): migrate plain-text, artifact-outline and ArtifactFrame
-- `76221aa` refactor(html-reader): migrate component-rules, stepper and Stage
-- `ffb82fc` refactor(html-reader): migrate built-output tag scanning to html-reader
-- `be09446` refactor(html-reader): migrate first-paint and build-id to html-reader
-- `1516742` refactor(html-reader): migrate math-font formula scanning to html-reader
-- `4c18630` refactor(html-reader): migrate look, verify-browser and html-validate to html-reader
-- `d77afa1` test(check): cover previously silent HTML reader paths at seam 1
-- `8911077` perf(html-reader): stream chunks for early exit and reuse per-page tokens in build
-- `e605368` fix(stage): check Astro.slots.has before rendering default slot
+- `8a2c785` ticket: claim 10, one reader of rendered HTML for build-time passes
+- `b6f03b5` feat(html-reader): add htmlparser2-backed reader and split build-time question reading
+- `fa96cca` refactor(html-reader): migrate page-numbers and statements off html-tags
+- `3320337` refactor(html-reader): migrate plain-text, artifact-outline and ArtifactFrame
+- `91e5fc1` refactor(html-reader): migrate component-rules, stepper and Stage
+- `2ce6cee` refactor(html-reader): migrate built-output tag scanning to html-reader
+- `e9f3939` refactor(html-reader): migrate first-paint and build-id to html-reader
+- `60bb519` refactor(html-reader): migrate math-font formula scanning to html-reader
+- `ca92e7b` refactor(html-reader): migrate look, verify-browser and html-validate to html-reader
+- `abd100c` test(check): cover previously silent HTML reader paths at seam 1
+- `46eeab2` perf(html-reader): stream chunks for early exit and reuse per-page tokens in build
+- `fa107c8` fix(stage): check Astro.slots.has before rendering default slot
 - closing commit on this ticket
 
 **What changed:**
 
-- Added `design-system/src/html-reader.ts` (`scanHtml`, `decodeHtmlEntities`, `applyReplacements`, `tokensOf`) backed by `htmlparser2@12.0.0`, streaming chunks incrementally so early-exit callers (`build-id`, `look`, `html-validate`, `firstSectionOffset`, `withRunInLabel`) parse only the leading prefix.
+- Added `design-system/src/html-reader.ts` (`scanHtml`, `applyReplacements`, `tokensOf`) backed by `htmlparser2@12.0.0`, streaming chunks incrementally so early-exit callers (`build-id`, `look`, `html-validate`, `firstSectionOffset`, `withRunInLabel`) parse only the leading prefix.
 - Split build-time question reading (`readQuestions`, `questionOnTag`, `questionsInBlock`, `placedQuestionsInBlock`, `libraryQuestionsInBlock`) out of `design-system/src/question-markers.ts` into `design-system/src/question-html.ts`, removing `questionStartTags`'s spread-first attribute-order coupling with zero change to any client bundle.
 - Migrated all build-time and script HTML readers listed in scope (a) (`page-numbers.ts`, `statements.ts`, `statement-failures.ts`, `plain-text.ts`, `artifact-outline.ts`, `ArtifactFrame.astro`, `component-rules.ts`, `stepper.ts`, `Stage.astro`, `src/built-output.ts`, `src/component-rule-failures.ts`, `src/library-questions.ts`, `src/first-paint.ts`, `src/build-id.ts`, `src/math-font.ts`, `scripts/look.ts`, `scripts/verify-browser.ts`, `scripts/check/steps/html-validate.ts`), removed `design-system/src/html-tags.ts` and `unescapedAttribute` from `html-attributes.ts`, and made `scripts/look.ts` fail loudly when `<html lang>` is missing or invalid. Left the other Satteri slot-HTML helpers (`split-at-rule.ts`, `list-items.ts`, `single-choice.ts`, `matching.ts`, `Proof.astro`) untouched per scope (a).
 - Reused each page's single token scan across `built-output.ts` (`tags`, `components`, `questions`, `placedQuestions`, `statements`, `firstPaint`) and combined `outline`'s heading and question scan into one pass so the full build stays well within the time and memory thresholds.
@@ -276,12 +276,12 @@ Sanity errors on offsets/invariants across all 25 public and 55 private pages: 0
 
 **Byte-identical oracle (`dist/` with random `data-build-id` UUID normalized, plus `dist-worker/question-manifest.json` and `dist-worker/public-paths.json`):**
 
-- Public (`0947dd6` → `8911077`): **0 diffs**, 107/107 files, 25 HTML pages, 42 JS files, `shared-core.CuwKsf2y.js` = 2,716 B (unchanged hash, bytes and per-page JS requests/bytes).
+- Public (`0947dd6` → `46eeab2`): **0 diffs**, 107/107 files, 25 HTML pages, 42 JS files, `shared-core.CuwKsf2y.js` = 2,716 B (unchanged hash, bytes and per-page JS requests/bytes).
 - Private A/B (detached temporary worktrees removed afterwards; private repo untouched): **0 diffs**, 146/146 files, 55 HTML pages, 52 JS files, `shared-core.CuwKsf2y.js` = 2,716 B (unchanged hash, bytes and per-page JS requests/bytes).
 
 **Build time and peak memory before and after (3× interleaved warm `astro build`, median / max):**
 
-| Build | Metric | Before (`0947dd6`) | After (`8911077`) | Delta | Threshold |
+| Build | Metric | Before (`0947dd6`) | After (`46eeab2`) | Delta | Threshold |
 | --- | --- | ---: | ---: | ---: | ---: |
 | Public (25 pages) | Wall time (median) | 3,327 ms | 3,643 ms | +316 ms (+0.32 s) | ≤ +0.5 s |
 | Public (25 pages) | Peak RSS (median / max) | 798.9 / 802.8 MB | 802.4 / 815.2 MB | +3.5 MB (+12.4 MB max) | ≤ +200 MB |
@@ -297,3 +297,26 @@ Sanity errors on offsets/invariants across all 25 public and 55 private pages: 0
 - Entity inside `<mi>` (`<mi>&lt;</mi>`) decoded for the site math-font cut (`tests/check/valid-artifacts.test.ts`): RED when `scanMathOnPage` reads raw instead of decoded text, GREEN on fix.
 
 **Validation:** full `scripts/heavy pnpm check` run on the closing commit with 0 failures and `check.applicability: current`.
+
+### 2026-12-15: verified
+
+An independent verifier reviewed `0947dd6..221864a` and reran every measurement itself. Verdict: merge. The commit IDs in this ticket are the ones after rebasing onto `3d0e45b`, which added only a store test, a docs paragraph and a ticket file.
+
+- **The oracle at the final commit.** The resolved comment's oracle and timings stop at `46eeab2`, before `fa107c8`. The verifier diffed every file in `dist/` and `dist-worker/` at `221864a` against `0947dd6`, normalising only the random build ID. It ran both the default state build and `PUBLIC_STATE_TRANSPORT=http`, on the public build and on the owner's private build. Everything was identical, client JS included.
+- **`fa107c8` is a migration step, not a bug fix.** With the old line restored, the build fails on `/catalog/stage`: Astro returns `undefined` for a missing slot, and the reader needs a string. The slotless catalog Stage page is byte-identical before and after.
+- **Build time and memory, interleaved after a warm-up:**
+  - public: +155 ms and +11 MB over 5 runs a side;
+  - private: +1,086 ms and +40 MB over 4 runs a side.
+
+  Both are within the thresholds. The private build uses about 73% of its time budget, and that cost grows with private content. `pnpm check` takes 359.1 s at `0947dd6` and 360.6 s at `221864a`, one cold run each.
+- **Tests.** The verifier broke the reader five ways of its own. Each break turned its new seam-1 assertion red.
+- **Corrections to the resolved comment:**
+  - `c7d0dfb` failed ESLint (`no-unnecessary-condition` at `Stage.astro:636`); `fa107c8` fixed it.
+  - `htmlparser2` added 7 packages to `pnpm-lock.yaml`, not only itself. All are MIT or BSD-2-Clause.
+- **Removed before merging.** `decodeHtmlEntities` had no caller, and knip can't see that through a package export. Text tokens' `raw` field was never read.
+
+**Left as they are:**
+
+- **The parser closes some elements itself.** htmlparser2 closes some elements implicitly where HTML doesn't, at `html-reader.ts`'s `onopentag`/`onclosetag`. For valid HTML like `<button><output>…</output></button>`, the reader puts the `output` beside the button and drops `</button>`. The old reader got this right. Nothing on the site produces this shape today, and the oracle shows no output change. A future component that did would get wrong question numbering and statement handling. This is [ticket 11](11-the-html-reader-keeps-the-nesting-it-reads.md).
+- **A trailing slash inside an unquoted attribute.** `<a href=/x/>` is read as self-closing, so an insertion would land inside the attribute. The old reader did the same, and Astro always quotes attributes.
+- **Two regexes remain.** `src/build-id.ts:13` and html-validate's cache key still match the `<html>` start tag with a regex. Both are harmless, but "no custom HTML regexes left in any build pass" isn't literally true.
