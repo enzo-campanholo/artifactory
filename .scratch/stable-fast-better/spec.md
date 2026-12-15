@@ -35,3 +35,7 @@ Done on branch `t3/design-audit-library-prototypes`. The Library and back-link v
 9. At 1280 px some lines of prose run to about 89 characters; the measure is DESIGN.md's to change.
 
 None of these has a ticket yet; phase B files the ones the owner wants.
+
+### 2026-12-15: the design-system skills
+
+**Deferred:** `better-design-system` and `setup-design-system` aren't installed. Checked on 2026-12-15: neither is in `github.com/jakubkrehel/skills` at its head (`f8457b0`, 17 skills) or on its skills.sh registry page, and both interfaces.dev pages give the install command only to magazine readers. Every other interfaces.dev skill is installed and in use. Installing these two needs the owner's reader command.

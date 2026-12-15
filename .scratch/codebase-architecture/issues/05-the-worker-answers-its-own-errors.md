@@ -1,6 +1,6 @@
 # 05: The Worker answers its own errors
 
-Status: needs-triage
+Status: wontfix
 Blocked by: None (can start immediately once triaged)
 
 Source: [the 2026-12-14 survey](../spec.md), stability item S5.
@@ -17,3 +17,7 @@ Source: [the 2026-12-14 survey](../spec.md), stability item S5.
 ### 2026-12-14: filed
 
 **Unresolved:** the owner decides how the Worker records the error it catches. Catching it hides it from Cloudflare's exception log, and ESLint forbids `console` outside the repo scripts. The options are a `console.error` in the Worker with an ESLint exception for `worker/`, or leaving errors uncaught as today (close as `wontfix`), since the page already reads the runtime's 500 as failed. This blocks only this ticket.
+
+### 2026-12-15: closed as wontfix
+
+**Approved:** the owner, relayed through another T3 thread, left the choice to the orchestrator. Leave errors uncaught. The page's transports already read the runtime's 500 as failed and offer a retry, so catching changes nothing anyone sees; it would only move the error out of Cloudflare's exception log and into a `console.error` that needs an ESLint exception for `worker/`. If a transport ever needs to tell a failed dependency (503) from a bug (500), reopen this with that caller.

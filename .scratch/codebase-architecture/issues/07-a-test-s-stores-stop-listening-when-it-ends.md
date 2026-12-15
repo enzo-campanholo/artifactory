@@ -1,7 +1,7 @@
 # 07: A test's stores stop listening when it ends
 
-Status: needs-triage
-Blocked by: the faster-checks work in progress (the concurrent rewrite of the test suites' structure).
+Status: ready-for-agent
+Blocked by: None (the faster-checks work has landed)
 
 Source: [the 2026-12-14 survey](../spec.md), stability item S6.
 
@@ -23,3 +23,13 @@ Source: [the 2026-12-14 survey](../spec.md), stability item S6.
 3. each test file starting one page only, which reshapes `tests/store`.
 
 This blocks only this ticket, and candidate 3's design.
+
+### 2026-12-15: triaged
+
+**Approved:** the owner, relayed through another T3 thread, left the choice to the orchestrator. None of the three options, first: end a test's stores on the tests' side. `keepFresh` and the Library statuses add their listeners to the global `window` when they start, so a test that starts each page on a fresh happy-dom window (a helper in `tests/store` that installs a new `Window` and its `document`, `localStorage` and the other globals the page reads, before each test, and closes the old one after) leaves earlier stores listening only to a window no later test touches. No production code changes, and tests still use only the public interface.
+
+If a fresh window can't be installed cleanly under Vitest's happy-dom environment, fall back to option 1 (`stop()` on the store and the statuses, called only by the tests' `afterEach`) and record why in the closing comment. Options 2 and 3 are out: 2 still has no production caller, and 3 multiplies the files on a machine where each file costs a worker's start-up.
+
+Checklist addition:
+
+- [ ] A test that starts a store, then a later test that fires `visibilitychange`, shows the earlier store doesn't load; it fails before the change.
