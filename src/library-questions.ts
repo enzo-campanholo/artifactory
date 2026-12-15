@@ -9,19 +9,21 @@ export async function stampLibraryQuestions(
   outDir: string,
   { pages, artifacts }: BuiltSite,
 ): Promise<void> {
+  const questionsByArtifact = new Map(
+    artifacts
+      .filter(({ questions }) => questions.length > 0)
+      .map(({ artifactId, page }) => [
+        artifactId,
+        { artifactId, questions: placedQuestionsInBlock(page.html) },
+      ]),
+  );
   await stampPages(outDir, pages, libraryQuestionsBlock([]), ({ tags }) =>
     libraryQuestionsBlock(
-      tags.flatMap((tag) =>
-        artifacts
-          .filter(
-            ({ artifactId, questions }) =>
-              artifactId === tag.get("data-artifact-id") && questions.length > 0,
-          )
-          .map(({ artifactId, page }) => ({
-            artifactId,
-            questions: placedQuestionsInBlock(page.html),
-          })),
-      ),
+      tags.flatMap((tag) => {
+        const artifactId = tag.get("data-artifact-id");
+        const entry = artifactId === undefined ? undefined : questionsByArtifact.get(artifactId);
+        return entry === undefined ? [] : [entry];
+      }),
     ),
   );
 }

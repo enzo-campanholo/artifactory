@@ -44,11 +44,13 @@ export interface BuiltSite {
 // stop the build, so every failure is reported whatever order the integrations run in.
 export function builtOutput(): AstroIntegration {
   let root = "";
+  let generatedSite: BuiltSite | undefined;
   return {
     name: "built-output",
     hooks: {
       "astro:config:setup": async ({ config, command }) => {
         root = fileURLToPath(config.root);
+        generatedSite = undefined;
         // `astro dev`, `astro check` and `astro sync` run this hook too, and replace nothing the
         // Worker reads.
         if (command !== "build") {
@@ -64,6 +66,7 @@ export function builtOutput(): AstroIntegration {
       "astro:build:generated": async ({ dir, logger }) => {
         const { report } = buildFailures(logger);
         const site = await readBuiltSite(root, fileURLToPath(dir));
+        generatedSite = site;
         const { failures, checked } = componentRuleFailures(site);
         for (const failure of failures) report(failure);
         for (const failure of checked.flatMap(questionIdFailures)) report(failure);
@@ -75,15 +78,19 @@ export function builtOutput(): AstroIntegration {
       "astro:build:done": async ({ dir, logger }) => {
         const { report, whenClean, stopIfAny } = buildFailures(logger);
         const outDir = fileURLToPath(dir);
+        const cached = generatedSite;
+        generatedSite = undefined;
         await whenClean(async () => {
-          const site = await readBuiltSite(root, outDir);
+          const site = cached ?? (await readBuiltSite(root, outDir));
           const { pages, artifacts } = site;
           const failures = await holdFirstPaintForScripts(outDir, pages, artifacts);
           for (const failure of failures) report(failure);
           if (failures.length > 0) return;
-          await writeQuestionManifest(root, artifacts);
-          await writePublicPaths(root, (await readArtifacts(root)).artifacts);
-          await writeRedirects(outDir, artifacts);
+          await Promise.all([
+            writeQuestionManifest(root, artifacts),
+            readArtifacts(root).then(({ artifacts: all }) => writePublicPaths(root, all)),
+            writeRedirects(outDir, artifacts),
+          ]);
           await stampLibraryQuestions(outDir, site);
           await stampBuildId(root, outDir, pages);
         });

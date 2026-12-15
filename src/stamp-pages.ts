@@ -1,8 +1,8 @@
-import { readFile, writeFile } from "node:fs/promises";
+import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { BuiltPage } from "./built-output.ts";
 
-// A page is read again because the steps before a stamp may have rewritten it.
+// Every write step updates `page.html` in memory, so stamping reuses it without re-reading disk.
 export async function stampPages(
   outDir: string,
   pages: BuiltPage[],
@@ -11,9 +11,10 @@ export async function stampPages(
 ): Promise<void> {
   await Promise.all(
     pages.map(async (page) => {
-      const html = await readFile(join(outDir, page.file), "utf8");
-      const stamped = html.replace(placeholder, () => stamp(page));
-      if (stamped !== html) await writeFile(join(outDir, page.file), stamped);
+      const stamped = page.html.replace(placeholder, () => stamp(page));
+      if (stamped === page.html) return;
+      page.html = stamped;
+      await writeFile(join(outDir, page.file), stamped);
     }),
   );
 }

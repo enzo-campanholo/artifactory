@@ -44,8 +44,15 @@ export function* tags(content: string): Generator<Tag> {
   }
 }
 
+const attributePatterns = new Map<string, RegExp>();
+
 export function attributeValue(attributes: string, name: string): string | undefined {
-  const written = new RegExp(String.raw`\s${name}="([^"]*)"`).exec(attributes)?.[1];
+  let pattern = attributePatterns.get(name);
+  if (pattern === undefined) {
+    pattern = new RegExp(String.raw`\s${name}="([^"]*)"`);
+    attributePatterns.set(name, pattern);
+  }
+  const written = pattern.exec(attributes)?.[1];
   return written === undefined ? undefined : unescapedAttribute(written);
 }
 

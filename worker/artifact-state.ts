@@ -49,7 +49,12 @@ export async function loadLatestAttemptAnswers(
     .all<{ artifact_id: string } & AnswerRow>();
   const latest = new Map<string, SavedAnswer[]>();
   for (const row of results) {
-    latest.set(row.artifact_id, [...(latest.get(row.artifact_id) ?? []), savedAnswer(row)]);
+    let answers = latest.get(row.artifact_id);
+    if (answers === undefined) {
+      answers = [];
+      latest.set(row.artifact_id, answers);
+    }
+    answers.push(savedAnswer(row));
   }
   return latest;
 }
