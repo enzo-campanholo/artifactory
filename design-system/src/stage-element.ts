@@ -156,7 +156,7 @@ interface Fade {
 }
 
 class ArtifactStage extends HTMLElement {
-  #build: Promise<Build<RunInput> | undefined> | undefined;
+  #build: Promise<Build<RunInput> | undefined> = Promise.resolve(undefined);
   #page: StageOnPage | undefined;
   #fades = new Map<Element, Fade>();
   #row: StepRow | undefined;
@@ -182,11 +182,15 @@ class ArtifactStage extends HTMLElement {
   }
 
   connectedCallback() {
-    const warm = () => {
-      void this.#loadBuild();
-    };
-    this.addEventListener("pointerenter", warm, { once: true, passive: true });
-    this.addEventListener("focusin", warm, { once: true });
+    const module = this.dataset.module;
+    if (module !== undefined) {
+      this.#build = (
+        import(/* @vite-ignore */ module) as Promise<{ default: Build<RunInput> }>
+      ).then(
+        (loaded) => loaded.default,
+        () => undefined,
+      );
+    }
     const page = new StageOnPage(this, (part, recolour) => {
       this.#fade(part, recolour);
     });
@@ -196,19 +200,6 @@ class ArtifactStage extends HTMLElement {
     });
     page.open();
     this.#linkParts(page);
-  }
-
-  #loadBuild(): Promise<Build<RunInput> | undefined> {
-    if (this.#build !== undefined) return this.#build;
-    const module = this.dataset.module;
-    this.#build =
-      module === undefined
-        ? Promise.resolve(undefined)
-        : (import(/* @vite-ignore */ module) as Promise<{ default: Build<RunInput> }>).then(
-            (loaded) => loaded.default,
-            () => undefined,
-          );
-    return this.#build;
   }
 
   // `pnpm look` and the catalog find what to press through the Stage's module, not its classes.
@@ -294,7 +285,7 @@ class ArtifactStage extends HTMLElement {
 
   async #run(input: RunInput) {
     const running = ++this.#running;
-    const build = await this.#loadBuild();
+    const build = await this.#build;
     if (running !== this.#running) return;
     const run =
       build === undefined || this.#page === undefined
