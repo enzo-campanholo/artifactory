@@ -1,7 +1,7 @@
 import { execFileSync, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { linkSync, rmSync, writeFileSync } from "node:fs";
-import { constants } from "node:os";
+import { linkSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { constants, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { checkEvidence, gitHead } from "./check/provenance.ts";
@@ -227,8 +227,18 @@ try {
   // Not Linux, or a sandbox that hides /proc.
 }
 
+// A temp directory of the command's own, as `nix develop` gives it, removed once this ends, so a
+// fixture run that is interrupted leaves nothing behind in /tmp.
+const temporary = mkdtempSync(join(tmpdir(), "artifactory-heavy-"));
+process.on("exit", () => {
+  rmSync(temporary, { recursive: true, force: true });
+});
 const env = {
   ...process.env,
+  TMPDIR: temporary,
+  TMP: temporary,
+  TEMP: temporary,
+  TEMPDIR: temporary,
   ARTIFACTORY_HEAVY_QUEUES: JSON.stringify([...inherited, slot]),
   ARTIFACTORY_HEAVY_JOB_ID: id,
 };

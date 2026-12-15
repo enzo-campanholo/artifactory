@@ -114,6 +114,23 @@ describe("heavy commands in one repo", () => {
     expect(run.output).toContain("This command hasn't started; it starts once that one ends.");
   }, 30_000);
 
+  it("gives a command a temp folder of its own and removes it once the command ends", async () => {
+    const run = await runHeavy(
+      `const fs = require("node:fs");
+      fs.writeFileSync(require("node:path").join(process.env.TMPDIR, "left"), "");
+      fs.writeFileSync("temporary", process.env.TMPDIR + "\\n" + process.env.TMP);`,
+      [`TMPDIR=${repo.root}`],
+    );
+    expect(run.exitCode).toBe(0);
+    const [temporary = "", alias = ""] = (
+      await readFile(join(repo.root, "temporary"), "utf8")
+    ).split("\n");
+    await rm(join(repo.root, "temporary"));
+    expect(temporary.startsWith(join(repo.root, "artifactory-heavy-"))).toBe(true);
+    expect(alias).toBe(temporary);
+    expect(existsSync(temporary)).toBe(false);
+  }, 30_000);
+
   it("waits while the work of a command killed on its own goes on, and not once that work ends", async () => {
     const killed = await startHolding();
     process.kill(killed.turn, "SIGKILL");
