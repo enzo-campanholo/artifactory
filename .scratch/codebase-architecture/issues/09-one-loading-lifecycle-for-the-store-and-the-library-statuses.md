@@ -144,11 +144,11 @@ If the owner would rather touch no product code at all, option 1 alone is a soun
 
 Option 2 and convention (a), as the owner chose (see the 2026-12-15 decision below).
 
-- [ ] Seam 3, first and in a commit of its own: `library-statuses.test.ts` gets "returning to the Library while the statuses are loading asks the transport for them once", mirroring `store.test.ts:308`. Watch it fail with the statuses' in-flight guard removed, then restore the guard.
-- [ ] One `pageStartQueue<Value>()` helper replaces the three hand-written start queues in `state.ts`, `library-statuses.ts` and `notice-source.ts`. The exported names `whenStoreStarts`, `whenLibraryStatusesStart`, `publishNoticeSource` and `whenNoticeSourceStarts` stay, so no consumer changes.
-- [ ] The helper keeps today's behaviour exactly: waiting consumers connect in the order they asked, and a second start replaces the value without reconnecting consumers already connected.
+- [x] Seam 3, first and in a commit of its own: `library-statuses.test.ts` gets "returning to the Library while the statuses are loading asks the transport for them once", mirroring `store.test.ts:308`. Watch it fail with the statuses' in-flight guard removed, then restore the guard.
+- [x] One `pageStartQueue<Value>()` helper replaces the three hand-written start queues in `state.ts`, `library-statuses.ts` and `notice-source.ts`. The exported names `whenStoreStarts`, `whenLibraryStatusesStart`, `publishNoticeSource` and `whenNoticeSourceStarts` stay, so no consumer changes.
+- [x] The helper keeps today's behaviour exactly: waiting consumers connect in the order they asked, and a second start replaces the value without reconnecting consumers already connected.
 - [ ] No built page gains a module request, and every built page's JS bytes, raw and Brotli, are equal or lower than before, compared page by page as `d4dcd2e` did. If the helper would cost a request, it goes into `notice-source.ts` itself.
-- [ ] `docs/agents/test-seams.md` › seam 3 states the convention: a test starts its store or statuses before mounting anything that waits for them, or is alone in its file, because the start queues keep their value in module state that outlives a test's page.
+- [x] `docs/agents/test-seams.md` › seam 3 states the convention: a test starts its store or statuses before mounting anything that waits for them, or is alone in its file, because the start queues keep their value in module state that outlives a test's page.
 - [ ] `pnpm check` passes.
 
 ## Comments
@@ -162,3 +162,64 @@ Filed by a design sub-agent of the orchestrator thread, from a reading of the co
 ### 2026-12-15: the owner's decision
 
 **Approved:** option 2 (option 1's test first, then one start queue for the three) and, for question 3, convention (a), written into `docs/agents/test-seams.md`. The owner answered "2,a" in the orchestrator thread on 2026-12-15. Option 3 isn't approved, and question 2 lapses with it. The checklist is under "What to build", and the status moves to `ready-for-agent`.
+
+### 2026-12-15: the helper makes every page heavier in Brotli
+
+Implemented on `t3/one-start-queue`, rebased onto `b2604b3`. Everything but the bytes item holds. The bytes item fails, and no shape of the helper I tried passes it, so the ticket stays `claimed` until the decision below.
+
+**Commits:**
+
+- `b8d427f` claims the ticket.
+- `574737c` adds the seam-3 test alone. With the statuses' guard removed (`if (notices.signedOut) return;`), it failed with `expected 5 to be 3`. With the guard restored, it passes, along with the rest of `library-statuses.test.ts` (32 tests). It mirrors `store.test.ts:308` fully, ending with one more return to the tab once the held load is back, so a guard that never lets go fails too. That makes 3 loads, where the ticket's sketch said 2.
+- `0b9c468` adds `design-system/src/page-start-queue.ts` and the three queues use it. The exported names stay, and the store and the statuses still publish their notice source before connecting their own waiters. The store tests pass (242).
+- `8da6b72` writes convention (a) into `docs/agents/test-seams.md` › seam 3.
+
+**The queue's behaviour at seam 3:**
+
+- *The second start* is covered today, through every test file that starts more than one page. Making a second start keep the first value (`started ??= value`) fails 92 store tests.
+- *The waiting order* is untested: reversing it (`unshift`) passes all 242. No outside caller can see it, since each consumer only subscribes to the value or renders from it. So I added no test, as `CODING_STANDARDS.md` › Tests asks.
+
+**Bytes and requests:**
+
+- *Method.* `b2604b3` and `0b9c468` were each built with `PUBLIC_STATE_TRANSPORT=http`, as CI deploys. For each of the 25 built pages, a script took the module scripts and modulepreloads in the HTML, followed their static imports, and summed raw and Brotli (q11 and q5) bytes. Dynamic imports were left out: they're unchanged, and they load only on interaction.
+- *Result.* No page gains a request, and there is no new chunk (42 JS files before and after). Raw JS drops on every page with JS. Brotli JS rises on every page with JS:
+
+| Pages | Requests | JS raw (B) | JS Brotli q11 (B) | JS Brotli q5 (B) |
+| --- | --- | --- | --- | --- |
+| `404.html` | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 0 |
+| `index.html` (Library), `drafts/index.html` | 5 → 5 | 17985 → 17959 (−26) | 6851 → 6870 (+19) | 7282 → 7302 (+20) |
+| `rsa-from-scratch/index.html` | 15 → 15 | 68978 → 68947 (−31) | 24520 → 24525 (+5) | 26066 → 26079 (+13) |
+| 15 catalog state pages (`answered-elsewhere` … `visitor`) | 12 → 12 | 52712 → 52681 (−31) | 19191 → 19193 (+2) | 20462 → 20471 (+9) |
+| `catalog/index.html` | 8 → 8 | 45623 → 45592 (−31) | 16111 → 16121 (+10) | 17202 → 17204 (+2) |
+| `catalog/eye/index.html` | 7 → 7 | 43225 → 43194 (−31) | 15135 → 15144 (+9) | 16180 → 16177 (−3) |
+| `catalog/short/index.html` | 6 → 6 | 42743 → 42712 (−31) | 14882 → 14891 (+9) | 15911 → 15908 (−3) |
+| `catalog/many-questions/index.html` | 9 → 9 | 47982 → 47951 (−31) | 17102 → 17108 (+6) | 18264 → 18268 (+4) |
+| `catalog/mepa/index.html`, `catalog/stage/index.html` | 11 → 11 | 68038 → 68007 (−31) | 23370 → 23386 (+16) | 24924 → 24926 (+2) |
+
+**Why, file by file (raw / Brotli q11):**
+
+- *`shared-core`.* Rollup puts the helper there, beside the notice band's queue, as the ticket expected. Every page loads that file, and it grows +29 / +17.
+- *What it saves.* Replacing the store's inline queue saves −60 / −23 in `artifact-core`. Replacing the statuses' queue saves −55 / −2 in the `LibraryLayout` chunk: the inline queue compressed almost for free there, against code of the same shape.
+- *Churn.* The other changed chunks move ±8 Brotli each, only because their import aliases were renamed.
+
+**Shapes tried:**
+
+1. *The ticket's object `{ start, whenStarted }`.* +44 raw on every page, since a minifier can't shorten property names.
+2. *A `[start, whenStarted]` pair with the value in a wrapper.* −15 to −20 raw, but +23 Brotli on the Library and Drafts pages.
+3. *The pair, with the value as its own started flag (`Value extends object`).* This is what's committed: the table above.
+
+The queue is about 75 bytes inline, so the call and closure around a helper cost about as much as the duplicate it removes, and Brotli had already made the duplicate nearly free. The ticket's estimate of "50 to 100 bytes less raw" assumed a larger saving. `notice-source.ts` as the helper's home changes nothing here: the helper already lands in that module's chunk.
+
+**Unresolved:** the owner, or the orchestrator that holds the decision, picks one of these. It blocks only closing this ticket.
+
+1. Accept the bytes: −26 to −31 raw on every page with JS, and +2 to +19 Brotli (q11), +19 on the Library and Drafts pages. That needs the checklist's bytes item amended.
+2. Drop `0b9c468` and close the ticket as option 1 plus convention (a). That's the test, the docs and `pnpm check`, with the start queues left hand-written, as the bytes item already requires. **Recommended**: the ticket called the difference between options 1 and 2 tidiness, and the bytes rule was the condition for option 2.
+
+### 2026-12-15: handoff
+
+Owner: the implementation sub-agent of orchestrator thread `11d25e9d-4a87-4999-ba7d-33fecc521dca`; no delegated agents.
+Where: this worktree, `t3/one-start-queue`, on `b2604b3`; HEAD is this comment's commit.
+Done: the test (red, then green), the helper, the convention and the bytes comparison above. The store tests pass; the full check runs next.
+Partial: none. Findings: none.
+Decisions: [the owner's decision](#2026-12-15-the-owners-decision); the unresolved choice in the comment above.
+Running: none. Next: the choice above, then close the ticket. On choice 2, `git revert 0b9c468` (or drop it), tick the checklist and re-run the check on the closing commit.
