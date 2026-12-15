@@ -190,11 +190,16 @@
       margin: 0;
     }
 
+    /* The counter keeps its tight line over the caption, which wraps in the book face. */
     @media (width < 64rem) {
       flex-direction: column;
       align-items: start;
       gap: 0;
-      line-height: 1.25;
+      line-height: var(--line-height-caption);
+
+      > .step-counter {
+        line-height: 1.25;
+      }
     }
   }
 
