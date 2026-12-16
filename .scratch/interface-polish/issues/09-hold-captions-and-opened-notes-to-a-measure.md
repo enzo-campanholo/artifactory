@@ -1,6 +1,6 @@
 # 09: Hold captions and opened notes to a measure
 
-Status: ready-for-agent
+Status: claimed
 Blocked by: None (can start immediately)
 
 Design-system work: run it in a local session with impeccable, after `PRODUCT.md` and `DESIGN.md`.
@@ -24,3 +24,7 @@ Design-system work: run it in a local session with impeccable, after `PRODUCT.md
 **Approved:** the owner agreed, in the orchestrator thread (`11d25e9d-4a87-4999-ba7d-33fecc521dca`) on 2026-12-16, to ticket 07's follow-up: cap figure captions and notes opened under their paragraph. The owner confirmed that this work may change files outside `artifacts/`. Scope: the caption and opened-note rules in the design system and `src/`, DESIGN.md and `.impeccable/design.json`. The owner confirms the shots before merge.
 
 **Unresolved (the owner):** confirm the before and after shots. It blocks merging this ticket only.
+
+### 2026-12-16: claimed
+
+**Claimed** by the design sub-agent on branch `t3/caption-note-measure`, under the approval above. Scope: the caption and opened-note rules only.
