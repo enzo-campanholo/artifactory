@@ -4,7 +4,8 @@ import { messageOf } from "./error-message.ts";
 import { readDeployedSite } from "./wrangler-config.ts";
 
 // Checks from outside, with no cookies and following no redirects, that exactly the public paths
-// are open. It reads the checkout's frontmatter, so it runs without a build.
+// are open, and that the hashed files they link are cached for a year while a missing one isn't.
+// It reads the checkout's frontmatter, so it runs without a build.
 
 function fail(message: string): never {
   console.error(`pnpm probe: ${message}`);
@@ -13,6 +14,8 @@ function fail(message: string): never {
 
 type Expected =
   | { open: true; status: 200; namesAstroFiles?: true }
+  | { open: true; status: 200; longCache: true }
+  | { open: true; status: 404; longCache: false }
   | { open: true; status: 301 | 307; to: string }
   | { open: false; or401: boolean };
 
@@ -22,7 +25,13 @@ interface Check {
 }
 
 type Answer =
-  | { status: number; location: URL | undefined; noindex: boolean; body: string | undefined }
+  | {
+      status: number;
+      location: URL | undefined;
+      noindex: boolean;
+      cacheControl: string | undefined;
+      body: string | undefined;
+    }
   | { error: string };
 
 if (process.argv.length > 2) fail("usage: pnpm probe");
@@ -50,6 +59,7 @@ const firstPublicPage = openSlugs
   .map(({ slug }) => `/${slug}/`)
   .at(0);
 const closed: Expected = { open: false, or401: true };
+const missingAstroFile = "/_astro/missing.abc12345.js";
 
 const pageChecks = openSlugs.flatMap(({ artifact, slug, former }): Check[] =>
   former
@@ -90,9 +100,19 @@ console.log(
 const deadline = Date.now() + retryMs;
 let retryAnnounced = false;
 const answers = await askUntilAsExpected([...pageChecks, faviconCheck, ...closedChecks]);
-const fileChecks: Check[] = astroFiles(
-  firstPublicPage === undefined ? undefined : answers.get(firstPublicPage),
-).map((path) => ({ path, expected: { open: true, status: 200 } }));
+// A zone rule on Cloudflare, which the repo doesn't hold, gives hashed files their year-long cache
+// on a 200 only, so that a file missing during a deploy isn't cached as missing for a year
+// (.scratch/performance-pass/issues/04). This is the only check on it.
+const fileChecks: Check[] =
+  firstPublicPage === undefined
+    ? []
+    : [
+        ...astroFiles(answers.get(firstPublicPage)).map((path): Check => ({
+          path,
+          expected: { open: true, status: 200, longCache: true },
+        })),
+        { path: missingAstroFile, expected: { open: true, status: 404, longCache: false } },
+      ];
 for (const [path, answer] of await askUntilAsExpected(fileChecks)) answers.set(path, answer);
 
 const checks = [...pageChecks, faviconCheck, ...fileChecks, ...closedChecks];
@@ -103,6 +123,11 @@ for (const { path, expected } of checks) {
   const answer = answers.get(path) ?? { error: "not asked" };
   console.log(
     `${answersAsExpected(expected, answer) ? "ok " : "OFF"} ${path}: expected ${describeExpected(expected)}, got ${describeAnswer(answer, expected)}`,
+  );
+}
+if (firstPublicPage === undefined) {
+  console.log(
+    "The long cache on /_astro/ files went unchecked: with nothing public, they sit behind Access.",
   );
 }
 if (mismatches.length > 0) {
@@ -165,6 +190,7 @@ async function ask(path: string): Promise<Answer> {
       // A relative Location is on the site, whichever origin was asked.
       location: location === null ? undefined : new URL(location, `${site}${path}`),
       noindex: response.headers.get("X-Robots-Tag")?.includes("noindex") === true,
+      cacheControl: response.headers.get("Cache-Control") ?? undefined,
       body,
     };
   } catch (error) {
@@ -195,13 +221,30 @@ function answersAsExpected(expected: Expected, answer: Answer | undefined): bool
     answer.status === expected.status &&
     answer.noindex &&
     (!("namesAstroFiles" in expected) || astroFiles(answer).length > 0) &&
+    cachesAsExpected(expected, answer.cacheControl) &&
     ("to" in expected ? answer.location?.href === `${site}${expected.to}` : true)
   );
 }
 
+function cachesAsExpected(expected: Expected, cacheControl: string | undefined): boolean {
+  if (!("longCache" in expected)) return true;
+  const directives = (cacheControl ?? "")
+    .split(",")
+    .map((directive) => directive.trim().toLowerCase());
+  return expected.longCache
+    ? directives.includes("max-age=31536000") && directives.includes("immutable")
+    : !directives.includes("immutable");
+}
+
 function describeExpected(expected: Expected): string {
   if (!expected.open) return `302 to the Access login${expected.or401 ? " or 401" : ""}`;
-  return `${String(expected.status)}${"to" in expected ? ` to ${expected.to}` : ""} with noindex${"namesAstroFiles" in expected ? " and /_astro/ files" : ""}`;
+  const cache =
+    "longCache" in expected
+      ? expected.longCache
+        ? " and Cache-Control holding max-age=31536000 and immutable"
+        : " and no immutable in Cache-Control"
+      : "";
+  return `${String(expected.status)}${"to" in expected ? ` to ${expected.to}` : ""} with noindex${"namesAstroFiles" in expected ? " and /_astro/ files" : ""}${cache}`;
 }
 
 function describeAnswer(answer: Answer, expected: Expected): string {
@@ -217,7 +260,11 @@ function describeAnswer(answer: Answer, expected: Expected): string {
     "namesAstroFiles" in expected && answer.status === 200
       ? ` and ${String(astroFiles(answer).length || "no")} /_astro/ files`
       : "";
-  return `${String(answer.status)}${to} ${answer.noindex ? "with" : "without"} noindex${files}`;
+  const cache =
+    "longCache" in expected
+      ? ` and ${answer.cacheControl === undefined ? "no Cache-Control" : `Cache-Control "${answer.cacheControl}"`}`
+      : "";
+  return `${String(answer.status)}${to} ${answer.noindex ? "with" : "without"} noindex${files}${cache}`;
 }
 
 function sleep(ms: number): Promise<void> {

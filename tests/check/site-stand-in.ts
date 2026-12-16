@@ -8,12 +8,16 @@ export interface SiteAnswer {
   status: number;
   location?: string;
   noindex?: boolean;
+  cacheControl?: string;
   body?: string;
 }
 
 export interface SiteStandIn {
   url: string;
   answers: Record<string, SiteAnswer | SiteAnswer[]>;
+  // The zone's Response Header Transform Rule, which sets a year-long cache on every 200 under
+  // `/_astro/`, replacing the answer's own Cache-Control.
+  zoneRule: boolean;
   requests: string[];
   close(): Promise<void>;
 }
@@ -27,9 +31,9 @@ export function accessLogin(path: string): SiteAnswer {
 }
 
 export async function startSiteStandIn(): Promise<SiteStandIn> {
-  const standIn = { answers: {}, requests: [] as string[] } as Pick<
+  const standIn = { answers: {}, zoneRule: true, requests: [] as string[] } as Pick<
     SiteStandIn,
-    "answers" | "requests"
+    "answers" | "zoneRule" | "requests"
   >;
   const server = createServer((request, response) => {
     const path = request.url ?? "/";
@@ -38,9 +42,14 @@ export async function startSiteStandIn(): Promise<SiteStandIn> {
     const listed = standIn.answers[path] ?? accessLogin(path);
     const answers = Array.isArray(listed) ? listed : [listed];
     const answer = answers[Math.min(asked, answers.length - 1)] ?? accessLogin(path);
+    const cacheControl =
+      standIn.zoneRule && path.startsWith("/_astro/") && answer.status === 200
+        ? "public, max-age=31536000, immutable"
+        : answer.cacheControl;
     response.writeHead(answer.status, {
       ...(answer.location === undefined ? {} : { Location: answer.location }),
       ...(answer.noindex === true ? { "X-Robots-Tag": "noindex" } : {}),
+      ...(cacheControl === undefined ? {} : { "Cache-Control": cacheControl }),
     });
     response.end(answer.body ?? "");
   });

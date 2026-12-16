@@ -40,6 +40,10 @@ const limitesPage = [
   "</head><body></body></html>",
 ].join("");
 
+// What Workers static assets send on every answer, and what the zone rule sets on a hashed file.
+const assetServerCache = "public, max-age=0, must-revalidate";
+const yearLongCache = "public, max-age=31536000, immutable";
+
 const open = (answer: Omit<SiteAnswer, "noindex">): SiteAnswer => ({ ...answer, noindex: true });
 
 // What a deploy that opened exactly the public paths answers, past what Access sends.
@@ -50,8 +54,9 @@ function deployedSite(): Record<string, SiteAnswer> {
     "/limite": open({ status: 301, location: "/limites/" }),
     "/limite/": open({ status: 301, location: "https://estudos.example.org/limites/" }),
     "/favicon.svg": open({ status: 200 }),
-    "/_astro/limites.Ab12.css": open({ status: 200 }),
-    "/_astro/page.Cd34.js": open({ status: 200 }),
+    "/_astro/limites.Ab12.css": open({ status: 200, cacheControl: assetServerCache }),
+    "/_astro/page.Cd34.js": open({ status: 200, cacheControl: assetServerCache }),
+    "/_astro/missing.abc12345.js": open({ status: 404, cacheControl: assetServerCache }),
     "/catalog/": { status: 401 },
   };
 }
@@ -62,8 +67,9 @@ const passingLines = [
   "ok  /limite: expected 301 to /limites/ with noindex, got 301 to /limites/ with noindex",
   "ok  /limite/: expected 301 to /limites/ with noindex, got 301 to /limites/ with noindex",
   "ok  /favicon.svg: expected 200 with noindex, got 200 with noindex",
-  "ok  /_astro/limites.Ab12.css: expected 200 with noindex, got 200 with noindex",
-  "ok  /_astro/page.Cd34.js: expected 200 with noindex, got 200 with noindex",
+  `ok  /_astro/limites.Ab12.css: expected 200 with noindex and Cache-Control holding max-age=31536000 and immutable, got 200 with noindex and Cache-Control "${yearLongCache}"`,
+  `ok  /_astro/page.Cd34.js: expected 200 with noindex and Cache-Control holding max-age=31536000 and immutable, got 200 with noindex and Cache-Control "${yearLongCache}"`,
+  `ok  /_astro/missing.abc12345.js: expected 404 with noindex and no immutable in Cache-Control, got 404 with noindex and Cache-Control "${assetServerCache}"`,
   "ok  /: expected 302 to the Access login or 401, got 302 to the Access login",
   "ok  /drafts/: expected 302 to the Access login or 401, got 302 to the Access login",
   "ok  /api/library: expected 302 to the Access login, got 302 to the Access login",
@@ -87,6 +93,7 @@ describe("pnpm probe against the deployed site", () => {
 
   beforeEach(() => {
     site.answers = deployedSite();
+    site.zoneRule = true;
     site.requests = [];
   });
 
@@ -114,7 +121,7 @@ describe("pnpm probe against the deployed site", () => {
 
     expect(run.exitCode).toBe(0);
     expect(run.stdout).toBe(
-      [probing(), ...passingLines, "All 12 paths answered as expected.", ""].join("\n"),
+      [probing(), ...passingLines, "All 13 paths answered as expected.", ""].join("\n"),
     );
   });
 
@@ -130,7 +137,7 @@ describe("pnpm probe against the deployed site", () => {
     return {
       exitCode: 1,
       off: [line],
-      verdict: "pnpm probe: 1 of 12 paths didn't answer as expected",
+      verdict: "pnpm probe: 1 of 13 paths didn't answer as expected",
     };
   }
 
@@ -166,7 +173,36 @@ describe("pnpm probe against the deployed site", () => {
     site.answers["/_astro/page.Cd34.js"] = accessLogin("/_astro/page.Cd34.js");
 
     expect(outcome(await probe())).toEqual(
-      oneOff("OFF /_astro/page.Cd34.js: expected 200 with noindex, got 302 to the Access login"),
+      oneOff(
+        "OFF /_astro/page.Cd34.js: expected 200 with noindex and Cache-Control holding max-age=31536000 and immutable, got 302 to the Access login",
+      ),
+    );
+  });
+
+  it("fails every hashed file answering 200 without the year-long immutable cache, as once the zone rule is gone", async () => {
+    site.zoneRule = false;
+    site.answers["/_astro/page.Cd34.js"] = open({ status: 200 });
+
+    expect(outcome(await probe())).toEqual({
+      exitCode: 1,
+      off: [
+        'OFF /_astro/limites.Ab12.css: expected 200 with noindex and Cache-Control holding max-age=31536000 and immutable, got 200 with noindex and Cache-Control "public, max-age=0, must-revalidate"',
+        "OFF /_astro/page.Cd34.js: expected 200 with noindex and Cache-Control holding max-age=31536000 and immutable, got 200 with noindex and no Cache-Control",
+      ],
+      verdict: "pnpm probe: 2 of 13 paths didn't answer as expected",
+    });
+  });
+
+  it("fails a missing hashed file answering 404 with immutable, which would cache it as missing", async () => {
+    site.answers["/_astro/missing.abc12345.js"] = open({
+      status: 404,
+      cacheControl: "public, max-age=31536000, immutable",
+    });
+
+    expect(outcome(await probe())).toEqual(
+      oneOff(
+        'OFF /_astro/missing.abc12345.js: expected 404 with noindex and no immutable in Cache-Control, got 404 with noindex and Cache-Control "public, max-age=31536000, immutable"',
+      ),
     );
   });
 
@@ -188,7 +224,7 @@ describe("pnpm probe against the deployed site", () => {
       off: [
         "OFF /limites/: expected 200 with noindex and /_astro/ files, got 200 with noindex and no /_astro/ files",
       ],
-      verdict: "pnpm probe: 1 of 10 paths didn't answer as expected",
+      verdict: "pnpm probe: 1 of 11 paths didn't answer as expected",
     });
   });
 
@@ -216,7 +252,7 @@ describe("pnpm probe against the deployed site", () => {
     );
   });
 
-  it("with nothing public, expects the favicon closed with everything else", async () => {
+  it("with nothing public, expects the favicon closed with everything else and says the long cache went unchecked", async () => {
     await writeFile(
       join(repo.root, "artifacts/limites/index.mdx"),
       artifact("id: l1m1t3s1", "formerSlugs: [limite]"),
@@ -240,6 +276,7 @@ describe("pnpm probe against the deployed site", () => {
           "ok  /api/library: expected 302 to the Access login, got 302 to the Access login",
           "ok  /catalog/: expected 302 to the Access login or 401, got 302 to the Access login",
           "ok  /derivadas/: expected 302 to the Access login or 401, got 302 to the Access login",
+          "The long cache on /_astro/ files went unchecked: with nothing public, they sit behind Access.",
           "All 6 paths answered as expected.",
           "",
         ].join("\n"),
@@ -266,7 +303,7 @@ describe("pnpm probe against the deployed site", () => {
         probing(),
         "Retrying what's off for up to 2 seconds, while Access and the deploy propagate.",
         ...passingLines,
-        "All 12 paths answered as expected.",
+        "All 13 paths answered as expected.",
         "",
       ].join("\n"),
     );
