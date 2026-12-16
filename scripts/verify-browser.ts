@@ -462,6 +462,107 @@ try {
       },
     );
   }
+  // The pages the 320 px and 200% text sweep found running past the screen: the eye's catalog page,
+  // a Stage's controls, the end of the page's revisit rows, the public signed-out notice and the
+  // phone bar's Next question (.scratch/sideways-scroll/).
+  for (const [id, path, lang] of [
+    ["artifact", `/${slug}/`, language],
+    ["catalog-eye", "/catalog/eye/", "en"],
+    ["catalog-stage", "/catalog/stage/", "en"],
+    ["catalog-saved-wrong", "/catalog/saved-wrong/", "en"],
+    ["catalog-public-signed-out", "/catalog/public-signed-out/", "en"],
+    ["catalog-saved-right", "/catalog/saved-right/", "en"],
+  ] as const) {
+    await runCase(
+      `reflow-${id}`,
+      path,
+      { ...request("html", lang), viewport: { width: 320, height: 640, deviceScaleFactor: 1 } },
+      async (page, test) => {
+        assertCase(
+          test,
+          "browser default font size",
+          "32px",
+          await page.evaluate(() => {
+            const probe = document.body.appendChild(document.createElement("div"));
+            probe.style.fontSize = "medium";
+            const size = getComputedStyle(probe).fontSize;
+            probe.remove();
+            return size;
+          }),
+        );
+        const bar = await page.$(".artifact-bar");
+        if (bar !== null) {
+          await bar.evaluate((node) => {
+            node.querySelector("button")?.focus({ preventScroll: true });
+          });
+          await settle(page);
+          assertCase(
+            test,
+            "phone bar slid in",
+            true,
+            await bar.evaluate((node) => node.getBoundingClientRect().bottom <= innerHeight + 0.5),
+          );
+        }
+        const reach = await page.evaluate(() => {
+          const root = document.documentElement;
+          const edge = root.clientWidth;
+          const clipped = (node: Element) => {
+            for (let parent = node.parentElement; parent !== null && parent !== document.body;) {
+              if (getComputedStyle(parent).overflowX !== "visible") return true;
+              parent = parent.parentElement;
+            }
+            return false;
+          };
+          const past = [...document.body.querySelectorAll("*")].filter((node) => {
+            if (node instanceof SVGElement && node.ownerSVGElement !== null) return false;
+            const box = node.getBoundingClientRect();
+            return (
+              box.width > 0 &&
+              box.height > 0 &&
+              (box.right > edge + 0.5 || box.left < -0.5) &&
+              getComputedStyle(node).visibility !== "hidden" &&
+              !clipped(node)
+            );
+          });
+          const label = (node: Element) =>
+            node.localName +
+            (node.id === "" ? "" : `#${node.id}`) +
+            [...node.classList].map((name) => `.${name}`).join("");
+          return {
+            clientWidth: edge,
+            scrollWidth: root.scrollWidth,
+            pastTheEdge: past
+              .filter((node) => node.parentElement === null || !past.includes(node.parentElement))
+              .map((node) => {
+                const box = node.getBoundingClientRect();
+                const parent = node.parentElement;
+                return {
+                  element: `${parent === null || parent === document.body ? "" : `${label(parent)} > `}${label(node)}`,
+                  text: (node instanceof HTMLElement ? node.innerText : node.textContent)
+                    .replace(/\s+/g, " ")
+                    .trim()
+                    .slice(0, 40),
+                  left: Math.round(box.left),
+                  right: Math.round(box.right),
+                };
+              }),
+          };
+        });
+        test.observed.reach = reach;
+        assertCase(
+          test,
+          `${path} at 320 px with 32 px text: nothing past the screen's edge`,
+          { scrollWidth: reach.clientWidth, pastTheEdge: [] },
+          { scrollWidth: reach.scrollWidth, pastTheEdge: reach.pastTheEdge },
+        );
+      },
+      async (page) => {
+        const client = await page.createCDPSession();
+        // Chrome's text size at 200%: rem and em sizes follow the default font, page zoom doesn't.
+        await client.send("Page.setFontSizes", { fontSizes: { standard: 32, fixed: 26 } });
+      },
+    );
+  }
 } finally {
   await session.close();
   await writeReport(folder, report);

@@ -156,7 +156,7 @@ describe.skipIf(process.env.ARTIFACTORY_BROWSER_ACCEPTANCE !== "1")(
       return { ...result, report };
     }
     it(
-      "checks real startup, native keyboard themes, rendered scroll cues and isolated media from one built fixture",
+      "checks real startup, native keyboard themes, rendered scroll cues, isolated media and reflow at 320 px with 32 px text from one built fixture",
       async () => {
         const result = await verify("normal", join(repo.root, "dist"));
         expect(result.output).not.toContain("unavailable");
@@ -173,6 +173,12 @@ describe.skipIf(process.env.ARTIFACTORY_BROWSER_ACCEPTANCE !== "1")(
           ["artifact-startup-normal", "passed"],
           ["artifact-startup-unrelated-error", "passed"],
           ["artifact-startup-missing-module", "passed"],
+          ["reflow-artifact", "passed"],
+          ["reflow-catalog-eye", "passed"],
+          ["reflow-catalog-stage", "passed"],
+          ["reflow-catalog-saved-wrong", "passed"],
+          ["reflow-catalog-public-signed-out", "passed"],
+          ["reflow-catalog-saved-right", "passed"],
         ]);
         expect(
           result.report.cases.every((test) =>
@@ -193,6 +199,9 @@ describe.skipIf(process.env.ARTIFACTORY_BROWSER_ACCEPTANCE !== "1")(
             passed: true,
           });
         }
+        expect(
+          result.report.cases.find((test) => test.id === "reflow-artifact")?.assertions,
+        ).toContainEqual({ name: "phone bar slid in", expected: true, actual: true, passed: true });
         const contactSheet = await readFile(
           join(repo.root, ".look/browser-fixture/browser/contact-sheet.html"),
           "utf8",
@@ -316,6 +325,63 @@ describe.skipIf(process.env.ARTIFACTORY_BROWSER_ACCEPTANCE !== "1")(
             .filter((test) => test.id.startsWith("media-"))
             .map((test) => test.outcome),
         ).toEqual(["passed", "passed", "passed"]);
+      },
+      checkTimeout,
+    );
+    it.each([
+      {
+        name: "grid-track-wider-than-the-screen",
+        page: "catalog/eye/index.html",
+        injection:
+          "<style>.eye-poses-row-alive{grid-template-columns:repeat(auto-fit,minmax(19rem,1fr))!important}</style>",
+        caseId: "reflow-catalog-eye",
+        path: "/catalog/eye/",
+        scrolls: true,
+        element: "div.eye-poses-row.eye-poses-row-alive > figure.eye-pose",
+      },
+      {
+        name: "phone-bar-button-past-the-screen",
+        page: "catalog/saved-right/index.html",
+        injection:
+          "<style>.artifact-bar{flex-wrap:nowrap!important}.artifact-bar>[data-action=next-question]{flex-shrink:0!important;white-space:nowrap!important}</style>",
+        caseId: "reflow-catalog-saved-right",
+        path: "/catalog/saved-right/",
+        scrolls: false,
+        element: "artifact-attempt.artifact-bar > button.control-button",
+      },
+    ])(
+      "fails reflow at 320 px with 32 px text, naming the page and the element: $name",
+      async (scenario) => {
+        const directory = join(repo.root, scenario.name);
+        await cp(join(repo.root, "dist"), directory, { recursive: true });
+        const page = join(directory, scenario.page);
+        await writeFile(
+          page,
+          (await readFile(page, "utf8")).replace("</head>", `${scenario.injection}</head>`),
+        );
+        const result = await verify(scenario.name, directory);
+        expect(result.exitCode, result.output).toBe(1);
+        expect(
+          result.report.cases.filter((test) => test.outcome !== "passed").map((test) => test.id),
+        ).toEqual([scenario.caseId]);
+        const name = `${scenario.path} at 320 px with 32 px text: nothing past the screen's edge`;
+        const failed = result.report.cases
+          .find((test) => test.id === scenario.caseId)
+          ?.assertions.find((assertion) => !assertion.passed);
+        expect(failed).toMatchObject({
+          name,
+          expected: { scrollWidth: 320, pastTheEdge: [] },
+          actual: {
+            pastTheEdge: expect.arrayContaining([
+              expect.objectContaining({ element: scenario.element }),
+            ]) as unknown,
+          },
+        });
+        const reach = failed?.actual as { scrollWidth: number };
+        expect(reach.scrollWidth > 320).toBe(scenario.scrolls);
+        expect(result.output).toContain(`verify-browser: ${scenario.caseId}: failed`);
+        expect(result.output).toContain(`${name}: expected`);
+        expect(result.output).toContain(`"element":"${scenario.element}"`);
       },
       checkTimeout,
     );
