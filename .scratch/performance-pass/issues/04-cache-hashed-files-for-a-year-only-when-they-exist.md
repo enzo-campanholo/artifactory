@@ -1,6 +1,6 @@
 # 04: Cache hashed files for a year, only when they exist
 
-Status: ready-for-human
+Status: resolved
 Blocked by: None (can start immediately)
 
 **Problem:** every CSS, JS and font file under `/_astro/*` has its content hash in its name, so it could be cached for a year. Today it gets no such header, so a repeat visit revalidates or refetches them. [Ticket 01](01-performance-pass.md) added a year-long `immutable` header through `public/_headers` (`d2c0fe6`), then reverted it (`80938be`): Cloudflare applies `_headers` rules to 404 responses too, so a hashed file missing during a deploy would be cached as missing for a year. Ticket 01 left a long cache that applies only to 200 responses as **Deferred**, the owner's call.
@@ -118,3 +118,16 @@ Running: none. Next: the owner chooses an option; on B, apply `.look/perf04/prot
 If a transform rule doesn't reach responses served by Workers static assets on a custom domain, which only the deployed site can show, the check above says so. The ticket then stays deferred, as option 4.
 
 **Not done:** `pnpm probe` doesn't check the header. Adding it would catch the rule being lost, and is a later ticket if the owner wants one.
+
+### 2026-12-16: resolved
+
+The owner added the zone's Response Header Transform Rule as the decision above gives. The orchestrator then checked the deployed site with `curl` on 2026-12-16:
+
+- **Hashed files:** all 19 `/_astro/` files that `rsa-from-scratch`'s page names (fonts, CSS, JS) answer 200 with `cache-control: public, max-age=31536000, immutable`, to HEAD and to GET.
+- **A missing hashed file:** `/_astro/missing.abc12345.js` and a misspelt real name answer 404 with the asset server's own `cache-control: public, max-age=0, must-revalidate`, so a missing file isn't cached.
+- **A revalidation:** a 304 keeps the asset server's header. That's harmless, since a browser that got the 200 never asks again.
+- **Other paths:** a page (`/rsa-from-scratch/`) keeps `public, max-age=0, must-revalidate`, `x-robots-tag: noindex` is still on every path checked, and a closed path still redirects to Access.
+
+Nothing in the repo changed for it, so first visits are as on `main`. This ticket's checklist was written for a change in the repo. Its header items are met by the rule, as checked above. Its test, timing and docs items don't apply to a zone setting.
+
+**Not done:** `pnpm probe` doesn't check the header, so nothing would notice the rule being removed. That's a later ticket if the owner wants one.
