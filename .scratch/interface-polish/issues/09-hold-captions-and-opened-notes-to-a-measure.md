@@ -67,3 +67,17 @@ The widest caption line goes from 587 to 418 px, the widest opened note from 586
 **Evidence** is local and untracked, in `.look/caption-note-measure/` of this worktree. `compare.html` is the comparison page: before and after crops of every changed caption and note, the whole pages and the diffs, with filters for page, width, theme and state. Also there: `before/`, `after/`, `matched/` (before at the after heights, and the diffs), `crops/`, `lines-*.json` and `.txt`, `regions.*`, `matched.*`, `geometry.*`, `sweep-*`, `pretty-*.json`, `placeholders/` and `tools/`.
 
 **Unresolved (the owner):** confirm the shots in `compare.html`. It blocks merging this ticket only.
+
+### 2026-12-16: verified
+
+An independent verifier (Claude Code Opus 5.5) reviewed `main...7ffd02e`. Verdict: merge after fixes.
+
+- **Confirmed:** it built `main` (`1abc43e`) and the branch separately. Apart from asset hashes, the built HTML differs only by the two new declarations. It took 119 views of 7 pages at 320, 393, 1024, 1280 and 1920 px, light and dark, with notes as the page opens and opened, and in print:
+  - **Layout:** outside captions and opened notes, no box changed x, width or height. Each moved down by exactly what the captions and notes above it gained.
+  - **Pixels:** with those held at their new height and their text hidden, all 119 pairs were byte-identical.
+  - **Line lengths:** captions reach at most 73 characters; opened notes 60–73, or 75 on a line with inline math. Before, they reached 114 and 108.
+  - **Sideways scroll:** none in 588 views from 320 to 1920 px at 100% and 200% text.
+  - **The padding:** it never shows, since neither element has a background, side border, hit area or focus ring.
+- **Fixed, low:** the Measure Rule credited the caption's left alignment to the Text Edge Rule, which governs rules, not lines, while equations and drawings are centred. `DESIGN.md` and `.impeccable/design.json` now say "as the column's running text does".
+
+The orchestrator applied the fix and rebased onto `main` (`1abc43e`). The owner's confirmation of the shots is still due.
