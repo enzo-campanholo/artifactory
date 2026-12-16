@@ -71,6 +71,19 @@ const htmlIntegrationPoints = new Set([
 
 const emptyAttributes: ReadonlyMap<string, string> = new Map();
 
+// The Parser htmlparser2 builds on the Tokenizer used tag and attribute names as object keys,
+// which V8 keeps one copy of. Sliced from the page, each would be a string of its own, and the
+// build keeps every page's tokens while it reads the site.
+const names = new Map<string, string>();
+
+function sharedName(written: string): string {
+  const name = written.toLowerCase();
+  const known = names.get(name);
+  if (known !== undefined) return known;
+  names.set(name, name);
+  return name;
+}
+
 export function tokensOf(source: HtmlSource): Iterable<HtmlToken> {
   return typeof source === "string" ? scanHtml(source) : source;
 }
@@ -138,14 +151,14 @@ class SourceTokens implements TokenizerCallbacks {
   }
 
   onopentagname(start: number, endIndex: number): void {
-    const written = this.#html.slice(start, endIndex).toLowerCase();
+    const written = sharedName(this.#html.slice(start, endIndex));
     // HTML reads an `image` as an `img`, and SVG's own `image` stays one.
     const name = written === "image" && !this.isInForeignContext() ? "img" : written;
     this.#openTag = { name, start: start - 1, attributes: undefined };
   }
 
   onattribname(start: number, endIndex: number): void {
-    this.#attributeName = this.#html.slice(start, endIndex).toLowerCase();
+    this.#attributeName = sharedName(this.#html.slice(start, endIndex));
   }
 
   onattribdata(start: number, endIndex: number): void {
@@ -225,7 +238,7 @@ class SourceTokens implements TokenizerCallbacks {
 
   onclosetag(start: number, endIndex: number): void {
     this.#cursor = endIndex + 1;
-    const name = this.#html.slice(start, endIndex).toLowerCase();
+    const name = sharedName(this.#html.slice(start, endIndex));
     const tagStart = start - 2;
     if (this.#openRaw !== undefined) {
       if (name === this.#openRaw.name) this.#closeRaw(tagStart, endIndex);
