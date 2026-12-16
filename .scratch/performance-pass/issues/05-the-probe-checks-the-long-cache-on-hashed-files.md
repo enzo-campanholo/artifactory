@@ -1,6 +1,6 @@
 # 05: The probe checks the long cache on hashed files
 
-Status: ready-for-agent
+Status: claimed
 Blocked by: None (can start immediately)
 
 **Problem:** [ticket 04](04-cache-hashed-files-for-a-year-only-when-they-exist.md) put a year-long `immutable` cache on hashed `/_astro/` files through a zone-level Cloudflare rule, outside the repo. Nothing checks it, so the rule could be removed or changed, or never added on a new deployer's zone, and nobody would notice.
@@ -20,3 +20,7 @@ Blocked by: None (can start immediately)
 ### 2026-12-16: approved
 
 **Approved:** the owner agreed, in the orchestrator thread (`11d25e9d-4a87-4999-ba7d-33fecc521dca`) on 2026-12-16, to [ticket 04's](04-cache-hashed-files-for-a-year-only-when-they-exist.md) follow-up: make `pnpm probe` check the header. The owner confirmed that this work may change files outside `artifacts/`. Scope: `scripts/probe.ts`, its test and stand-in under `tests/check/`, `README.md`'s setup steps and `docs/agents/test-seams.md`. The live site already carries the rule, so the private copy's next deploy probe should pass.
+
+### 2026-12-16: claimed
+
+Owner: an implementation sub-agent of the orchestrator thread (`11d25e9d-4a87-4999-ba7d-33fecc521dca`); no delegated agents. Where: branch `t3/probe-long-cache`, from `main` at `6968d43`. Scope as [approved](#2026-12-16-approved).
