@@ -144,3 +144,7 @@ The orchestrator then corrected the record above (offsets, stray `</p>` and `</b
 **Not covered by a test:** ignoring a stray end tag, and the SVG/MathML flag recovering. Mutations of either leave the new test green. Covering them is optional, and the risk is low.
 
 **Unresolved (the owner):** confirm the orchestrator's decision above. It set aside the checklist's reader-level test, the item the owner had approved. It blocks nothing.
+
+### 2026-12-16: the owner confirmed
+
+**Approved:** the owner confirmed the orchestrator's decision, in the orchestrator thread on 2026-12-16. The built-page test of an unclosed tag in a figure's SVG is this ticket's test, and no reader-level test is added. This supersedes the 2026-12-15 **Unresolved** above.
