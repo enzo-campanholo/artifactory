@@ -161,6 +161,9 @@ const wordJoiner = "\u2060";
 
     .note-text {
       display: none;
+      /* Padding, not a maximum size, so an opened note's rules still reach the column's right
+         edge. */
+      padding-inline-end: max(0px, 100% - var(--measure-small));
       font-size: 0.85em;
       line-height: 1.45;
       white-space: normal;
