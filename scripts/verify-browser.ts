@@ -506,9 +506,18 @@ try {
         const reach = await page.evaluate(() => {
           const root = document.documentElement;
           const edge = root.clientWidth;
+          // Only a box in the node's containing-block chain clips it: nothing clips a fixed
+          // element, and an absolute one only from its positioned ancestor up. Containing blocks
+          // made by a transform, filter or contain aren't followed; no page checked has one.
           const clipped = (node: Element) => {
+            let position = getComputedStyle(node).position;
             for (let parent = node.parentElement; parent !== null && parent !== document.body;) {
-              if (getComputedStyle(parent).overflowX !== "visible") return true;
+              if (position === "fixed") return false;
+              const style = getComputedStyle(parent);
+              if (position !== "absolute" || style.position !== "static") {
+                if (style.overflowX !== "visible") return true;
+                position = style.position;
+              }
               parent = parent.parentElement;
             }
             return false;

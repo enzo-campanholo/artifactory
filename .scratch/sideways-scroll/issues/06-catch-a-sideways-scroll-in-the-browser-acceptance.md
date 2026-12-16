@@ -51,3 +51,13 @@ With all five reverted (`0ff241e`), the acceptance's positive test fails. All si
 - Without the flag the new tests sit inside the existing `describe.skipIf`, so `pnpm check` runs nothing new. The full acceptance with the flag and `scripts/heavy pnpm check` run on the commit that carries this comment.
 
 **Left:** none of the checked pages has a sideways scroll on `main`, so nothing new to report to the owner. The case checks one width and one text size on six pages, not the full 320–1920 px sweep that tickets 01 to 05 ran by hand.
+
+### 2026-12-16: verified
+
+An independent verifier (Claude Code Opus 5.5) reviewed `main..6bec1e0`. Verdict: merge after fixes.
+
+- **Confirmed:** 34 of 34 acceptance cases passed. Its own reverts of 01, 03, 04 and 05, made on fresh branches, failed exactly the cases the table above gives. The phone bar is slid in when measured. Each broken fixture fails only its own case, and `pnpm check` runs nothing new.
+- **Fixed, medium:** the case skipped any element with an ancestor whose `overflow-x` wasn't `visible`. But no ancestor clips a fixed element, and only a positioned ancestor clips an absolute one. So `.artifact{overflow-x:clip}`, the usual quick fix for a sideways scroll, hid the phone bar's button past the edge, and the case passed. On `/catalog/eye/` with `overflow-x:hidden`, the failure named no element. The check now follows only the containing-block chain. A third broken fixture, `phone-bar-button-past-a-clipping-frame`, holds it.
+- **Fixed, low:** `browser-verification.md` and `test-seams.md` now say the case reports elements "outside a box that scrolls or clips it", which is what the code does. Every element it skips on the base build is a table, code, an equation, a figure's Stage or visually hidden text.
+
+The orchestrator applied both fixes after rebasing onto `main` (`d5437a8`). The verifier's report and probes are outside the repo.

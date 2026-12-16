@@ -349,6 +349,16 @@ describe.skipIf(process.env.ARTIFACTORY_BROWSER_ACCEPTANCE !== "1")(
         scrolls: false,
         element: "artifact-attempt.artifact-bar > button.control-button",
       },
+      {
+        name: "phone-bar-button-past-a-clipping-frame",
+        page: "catalog/saved-right/index.html",
+        injection:
+          "<style>.artifact{overflow-x:clip!important}.artifact-bar{flex-wrap:nowrap!important}.artifact-bar>[data-action=next-question]{flex-shrink:0!important;white-space:nowrap!important}</style>",
+        caseId: "reflow-catalog-saved-right",
+        path: "/catalog/saved-right/",
+        scrolls: false,
+        element: "artifact-attempt.artifact-bar > button.control-button",
+      },
     ])(
       "fails reflow at 320 px with 32 px text, naming the page and the element: $name",
       async (scenario) => {
