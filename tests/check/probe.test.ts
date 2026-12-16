@@ -193,6 +193,21 @@ describe("pnpm probe against the deployed site", () => {
     });
   });
 
+  it("fails a hashed file answering 200 with immutable but a shorter cache than a year", async () => {
+    site.zoneRule = false;
+    site.answers["/_astro/limites.Ab12.css"] = open({ status: 200, cacheControl: yearLongCache });
+    site.answers["/_astro/page.Cd34.js"] = open({
+      status: 200,
+      cacheControl: "public, max-age=3600, immutable",
+    });
+
+    expect(outcome(await probe())).toEqual(
+      oneOff(
+        'OFF /_astro/page.Cd34.js: expected 200 with noindex and Cache-Control holding max-age=31536000 and immutable, got 200 with noindex and Cache-Control "public, max-age=3600, immutable"',
+      ),
+    );
+  });
+
   it("fails a missing hashed file answering 404 with immutable, which would cache it as missing", async () => {
     site.answers["/_astro/missing.abc12345.js"] = open({
       status: 404,

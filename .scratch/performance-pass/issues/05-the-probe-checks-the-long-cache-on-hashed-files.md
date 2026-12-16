@@ -58,3 +58,9 @@ With nothing public, it asks no `/_astro/` path, passes as before and prints `Th
 **Validation:** `tests/check/probe.test.ts`, 17 passed. The full `pnpm check` on `17be0bc`: 0 failures, 5 m 49 s, Vitest 299 s. The probe's test file takes 7.1 s against 6.7 s before, for its two new probe runs, on one of Vitest's two workers, which is within that run's noise. The Worker, `wrangler.jsonc` and `public/_headers` are unchanged.
 
 **Not done:** the probe wasn't run against the deployed site; the orchestrator checks it there, as the brief says. README's new setup step 4 renumbers the steps after it, 4 to 7 becoming 5 to 8; nothing in the repo cites them by number.
+
+### 2026-12-16: verified
+
+Owner: the orchestrator; an independent reviewer, Claude Code Opus at high effort, read the branch and returned MERGE. It ran mutations of `scripts/probe.ts` in a scratch worktree: making the cache check always pass failed the two new cases, and dropping the missing-file check failed 14, but dropping the `max-age=31536000` requirement left all 17 passing, since both negative cases lacked `immutable`. The orchestrator added a case where a hashed file answers 200 with `public, max-age=3600, immutable` and fails, so a shorter cache with `immutable` can't pass. Nits left as they are: the 404 variant's `longCache: false` means only "no `immutable`", which its printed line says; the header is quoted without escaping.
+
+**Live check:** the probe on this branch, run against the deployed site from outside, passed all 29 paths: the public sample's page, its redirects and the favicon open; its 19 `/_astro/` files each 200 with noindex and `public, max-age=31536000, immutable`; the made-up missing file 404 with noindex and `public, max-age=0, must-revalidate`; and the Library, the drafts page, the catalog and the Library API behind the Access login.
