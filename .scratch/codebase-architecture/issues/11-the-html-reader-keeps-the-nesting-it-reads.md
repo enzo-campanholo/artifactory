@@ -54,7 +54,7 @@ The reader now reports the nesting the source text has. Done on branch `t3/reade
   - RCDATA for `title` and `textarea`;
   - CDATA as text inside SVG and MathML;
   - HTML's `image` read as `img` outside them;
-  - every offset;
+  - every text offset (a tag's offsets are now where it is written, which differed after `</p >` or `</>` and in `<x / >`);
   - the streaming early exit;
   - the interface (`scanHtml`, `applyReplacements`, `tokensOf`).
 - **Shared names.** Tag and attribute names come from one shared copy per name. The Parser stored them as object keys, which V8 keeps one copy of, and the build keeps every page's tokens. `htmlparser2` stays pinned at exactly `12.0.0`, and the parser stays behind `html-reader.ts`.
@@ -71,12 +71,12 @@ The reader now reports the nesting the source text has. Done on branch `t3/reade
 **Behaviour changes, none on any built page:**
 
 - **The bug fixed:** HTML's nesting of the pairs `openImpliesClose` closes early.
-- **Fixed for free:** `<a href=/x/>`, an unquoted value ending in `/`, is no longer read as self-closing, and its insertion point is before the `>`. This is ticket 10's verifier note.
-- **Unchanged from `15a202a`:** stray end tags are ignored, and unclosed elements close with an ancestor's end tag.
+- **Fixed for free:** `<a href=/x/>`, an unquoted value ending in `/`, is no longer read as self-closing, and its insertion point is before the `>`. This is ticket 10's verifier note. Inside SVG, what follows such a tag now nests in it, as a browser draws it.
+- **Unchanged from `15a202a`:** unclosed elements close with an ancestor's end tag, and stray end tags other than `</p>` and `</br>` are ignored.
 - **Malformed HTML outside SVG and MathML now nests as written.** html-validate reports every one of these as an error:
   - `<p><div>…</div></p>` nests;
   - a nested `<form>` is reported;
-  - a stray `</p>` is ignored.
+  - a stray `</p>` or `</br>` is ignored, where `15a202a` read it as a close and lost a level.
 
 **The oracle:** `dist/` and `dist-worker/` built at `15a202a` and at `a2933e5`, diffed file by file, normalising only the random build ID. On the public build and on the owner's private build, each under the default state build and `PUBLIC_STATE_TRANSPORT=http`, there were 0 differences:
 
@@ -127,3 +127,20 @@ An independent verifier reviewed `87f8089` against `15a202a`. Verdict: merge aft
 
 - The built-page test of an unclosed tag in a figure's SVG is the ticket's test.
 - The form-control pairs (an `output` or `datalist` in a `button`, a `button` in a `select`) stay covered only by the oracle and the code. No build pass today reads inside a form control, so no built page can show their nesting.
+
+### 2026-12-15: second verification
+
+A second independent verifier reviewed `15a202a..1448437`. Verdict: merge. It checked:
+
+- **The built site:** byte-identical, public and private, under the default state build and `PUBLIC_STATE_TRANSPORT=http`, client JS included.
+- **Random documents:** the old and new readers agree on 30,000 random well-formed documents (1.1M tokens).
+- **Malformed input:** every difference is intended or nests as a browser does. html-validate flags each HTML-level case, and inside SVG the stack recovers at the enclosing end tag, so none can make a failing check pass.
+- **Build time:** public −0.10 s, private −0.52 s.
+- **Peak memory:** public −7.8 MiB, private +11.4 MiB median. The private rise isn't significant: the ranges overlap.
+- **`pnpm check`:** 0 failures, `applicability: current`.
+
+The orchestrator then corrected the record above (offsets, stray `</p>` and `</br>`, the unquoted `/` inside SVG) and two code comments in `html-reader.ts` that claimed more than the code does.
+
+**Not covered by a test:** ignoring a stray end tag, and the SVG/MathML flag recovering. Mutations of either leave the new test green. Covering them is optional, and the risk is low.
+
+**Unresolved (the owner):** confirm the orchestrator's decision above. It set aside the checklist's reader-level test, the item the owner had approved. It blocks nothing.

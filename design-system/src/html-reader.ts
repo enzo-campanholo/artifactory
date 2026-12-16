@@ -55,7 +55,9 @@ const voidElements = new Set([
 ]);
 
 // Children of these are SVG or MathML, where `<script>`, `<style>` and `<title>` hold markup, and
-// children of the integration points are HTML again, as htmlparser2's own Parser decides it.
+// children of the integration points are HTML again. These are htmlparser2's Parser's sets,
+// except that `foreignobject` is an integration point inside MathML too, where the Parser lost a
+// level.
 const foreignElements = new Set(["svg", "math"]);
 const htmlIntegrationPoints = new Set([
   "mi",
@@ -90,8 +92,9 @@ export function tokensOf(source: HtmlSource): Iterable<HtmlToken> {
 
 // Reads htmlparser2's Tokenizer directly. Its Parser closes some elements HTML nests, such as an
 // output in a button. An end tag here closes back to its nearest open namesake, and one with no
-// namesake open is ignored, as both HTML and that Parser do, so one unclosed tag in a hand-written
-// SVG doesn't shift the depth of the rest of the page. Each offset is the one the Parser reported.
+// namesake open is ignored, so one unclosed tag in a hand-written SVG doesn't shift the depth of
+// the rest of the page. Text offsets are the ones the Parser reported; a tag's offsets are where
+// it is written.
 class SourceTokens implements TokenizerCallbacks {
   readonly queue: HtmlToken[] = [];
   readonly tokenizer: Tokenizer;
