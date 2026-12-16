@@ -111,8 +111,8 @@
     --inset: 0.625rem;
     --gutter: 1.25rem;
     --measure: 37rem;
-    /* In the em of the text that uses it: Archivo at 88% and STIX Two Text both set about 0.43em a
-       character, so a caption and an opened note each hold about 70 a line, as the prose does. */
+    /* In the em of the text that uses it: STIX Two Text sets about 0.43em a character, so an opened
+       note holds about 70 a line, as the prose does. Captions run the whole column. */
     --measure-small: 30em;
     --hang: 1.5rem;
     --target: 2.75rem;

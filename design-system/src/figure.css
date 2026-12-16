@@ -6,8 +6,6 @@
 
     > figcaption {
       margin-block-start: var(--space-2);
-      /* Padding, not a maximum size, so a `beside` Stage's caption still takes its own flex line. */
-      padding-inline-end: max(0px, 100% - var(--measure-small));
       font-family: var(--font-frame);
       font-stretch: var(--font-stretch-frame);
       font-size: var(--font-size-caption);

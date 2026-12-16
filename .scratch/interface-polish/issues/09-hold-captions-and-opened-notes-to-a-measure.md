@@ -1,6 +1,6 @@
 # 09: Hold captions and opened notes to a measure
 
-Status: claimed
+Status: resolved
 Blocked by: None (can start immediately)
 
 Design-system work: run it in a local session with impeccable, after `PRODUCT.md` and `DESIGN.md`.
@@ -15,7 +15,7 @@ Design-system work: run it in a local session with impeccable, after `PRODUCT.md
 - [x] DESIGN.md (and `.impeccable/design.json`) state the rule and its reason.
 - [x] Before and after shots of the sample and the catalog at 1024, 1280, 1440 and 1920 px, light and dark, and at 320 and 393 px, with every changed region in the pixel diff explained.
 - [x] No sideways scroll from 320 to 1920 px, at 100% and 200% text; print no worse.
-- [ ] The owner confirms the shots before merge.
+- [x] The owner confirms the shots before merge (notes only; see the 2026-12-16 decision).
 
 ## Comments
 
@@ -81,3 +81,17 @@ An independent verifier (Claude Code Opus 5.5) reviewed `main...7ffd02e`. Verdic
 - **Fixed, low:** the Measure Rule credited the caption's left alignment to the Text Edge Rule, which governs rules, not lines, while equations and drawings are centred. `DESIGN.md` and `.impeccable/design.json` now say "as the column's running text does".
 
 The orchestrator applied the fix and rebased onto `main` (`1abc43e`). The owner's confirmation of the shots is still due.
+
+### 2026-12-16: the owner's decision, notes only
+
+**Approved:** the owner, shown the before-and-after shots in the orchestrator thread (`11d25e9d-4a87-4999-ba7d-33fecc521dca`) on 2026-12-16, kept the small measure on opened notes only. This supersedes the **Unresolved** above. Captions run the whole column again, as on `main`, for two reasons:
+- most captions are a line or two, read at a glance, so a shorter line gains them little;
+- capping them left lone words on their second line, such as "…an even number of / b's." on `/catalog/stage/`.
+
+**Result:**
+- `figure.css` is back to `main`'s, byte for byte.
+- `--measure-small` and its use on `.note-text` in `Note.astro` stay as verified.
+- `DESIGN.md` and `.impeccable/design.json` describe notes only, and say why captions run the column.
+- The caption rows of the line-length table above, and the caption crops on the comparison page, now record the option the owner turned down. The notes' numbers, and the verification of everything outside captions and notes, still hold.
+
+The lone-word follow-up for captions on `main`, on phones, is not filed. It isn't a regression, and the owner hasn't asked for it.
