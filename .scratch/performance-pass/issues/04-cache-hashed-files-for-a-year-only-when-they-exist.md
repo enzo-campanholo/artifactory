@@ -93,3 +93,12 @@ These are `wrangler dev` timings on this machine. In production the asset Worker
 4. **Leave it deferred,** as ticket 01 did.
 
 The checklist stays unticked: nothing was built.
+
+### 2026-12-16: handoff
+
+Owner: the implementation sub-agent above; delegated agents none.
+Where: this worktree, `t3/long-cache-hashed-files`, HEAD `b88c8a9` plus this comment; not pushed.
+Done: the measurements above; no platform change. Check: the full `pnpm check` runs on this comment's commit next.
+Partial: none. Findings: none due.
+Decisions: [approved](#2026-12-16-approved); unresolved, the owner's choice among the options [above](#2026-12-16-stopped-at-the-approvals-stop-condition-for-the-owner), which blocks any platform change for this ticket.
+Running: none. Next: the owner chooses an option; on B, apply `.look/perf04/prototype.diff`, add its tests and docs, and rebuild.
