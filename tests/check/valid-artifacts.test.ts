@@ -1013,6 +1013,7 @@ const numberedDrawings = {
     'import Figure from "@artifactory/design-system/figure";',
     'import OpenQuestion from "@artifactory/design-system/open-question";',
     'import ponto from "./ponto.svg?raw";',
+    'import rotulo from "./rotulo.svg?raw";',
     "",
     '<Figure src={ponto} alt="Ponto antes da questão." />',
     "",
@@ -1030,10 +1031,22 @@ const numberedDrawings = {
     "",
     '<Figure src={ponto} alt="Ponto depois da questão." />',
     "",
+    '<Figure src={rotulo} alt="Ponto com um rótulo aberto." />',
+    "",
     "## Primeira",
+    "",
+    "A primeira seção começa.",
     "",
     '<Figure src={ponto} alt="Ponto da primeira seção." />',
   ]),
+  // A browser draws a label left open as if its tag closed at the SVG's end.
+  "artifacts/abertura/rotulo.svg": [
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">',
+    '  <circle cx="20" cy="20" r="6" class="fill-text" />',
+    '  <text x="20" y="36" text-anchor="middle">a',
+    "</svg>",
+    "",
+  ].join("\n"),
   "artifacts/abertura/ponto.svg": [
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">',
     '  <circle cx="20" cy="20" r="6" class="fill-text" />',
@@ -2936,7 +2949,21 @@ describe("a repo of valid artifacts, one renamed twice and back, and two just sc
         ["Ponto antes da questão.", "1"],
         ["Ponto no enunciado da abertura.", "2"],
         ["Ponto depois da questão.", "3"],
+        ["Ponto com um rótulo aberto.", "4"],
         ["Ponto da primeira seção.", "1.1"],
+      ]);
+    });
+
+    it("numbers the section and clauses after a drawing that leaves a tag open, as a browser draws it", async () => {
+      const page = await main("abertura");
+      const numbered = [...page.querySelectorAll(":is(h2, p)[data-number]")].map((element) => [
+        element.tagName.toLowerCase(),
+        element.textContent.trim(),
+        element.getAttribute("data-number"),
+      ]);
+      expect(numbered).toEqual([
+        ["h2", "Primeira", "1"],
+        ["p", "A primeira seção começa.", "1.1"],
       ]);
     });
   });

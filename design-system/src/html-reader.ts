@@ -1,4 +1,4 @@
-import { Parser } from "htmlparser2";
+import { Tokenizer, type TokenizerCallbacks } from "htmlparser2";
 
 export type HtmlToken =
   | {
@@ -75,16 +75,16 @@ export function tokensOf(source: HtmlSource): Iterable<HtmlToken> {
   return typeof source === "string" ? scanHtml(source) : source;
 }
 
-// htmlparser2 12 exports no Tokenizer, but its Parser is the Tokenizer's callbacks, so overriding
-// every one of them reads the Tokenizer's events as written, with none of the Parser's tree
-// building, which closes some elements HTML nests, such as an output in a button. Each offset is
-// the one the Parser reports for the same event.
-class SourceTokens extends Parser {
+// Reads htmlparser2's Tokenizer directly. Its Parser closes some elements HTML nests, such as an
+// output in a button. An end tag here closes back to its nearest open namesake, and one with no
+// namesake open is ignored, as both HTML and that Parser do, so one unclosed tag in a hand-written
+// SVG doesn't shift the depth of the rest of the page. Each offset is the one the Parser reported.
+class SourceTokens implements TokenizerCallbacks {
   readonly queue: HtmlToken[] = [];
+  readonly tokenizer: Tokenizer;
   readonly #html: string;
-  #depth = 0;
-  // Whether the elements open at each depth hold SVG or MathML.
-  readonly #foreign = [false];
+  // Each open element, and whether its children are SVG or MathML.
+  readonly #open: { name: string; foreign: boolean }[] = [];
   #cursor = 0;
   #pendingText: { start: number; end: number; decoded: string; depth: number } | undefined;
   #openTag:
@@ -102,8 +102,8 @@ class SourceTokens extends Parser {
     | undefined;
 
   constructor(html: string) {
-    super(null, { recognizeSelfClosing: true });
     this.#html = html;
+    this.tokenizer = new Tokenizer({ recognizeSelfClosing: true }, this);
   }
 
   #flushText(): void {
@@ -116,47 +116,47 @@ class SourceTokens extends Parser {
   #text(decoded: string, end: number): void {
     if (this.#openRaw !== undefined) return;
     if (this.#pendingText === undefined) {
-      this.#pendingText = { start: this.#cursor, end, decoded, depth: this.#depth };
+      this.#pendingText = { start: this.#cursor, end, decoded, depth: this.#open.length };
     } else {
       this.#pendingText.end = end;
       this.#pendingText.decoded += decoded;
     }
   }
 
-  override isInForeignContext(): boolean {
-    return this.#foreign[this.#depth] === true;
+  isInForeignContext(): boolean {
+    return this.#open.at(-1)?.foreign === true;
   }
 
-  override ontext(start: number, endIndex: number): void {
+  ontext(start: number, endIndex: number): void {
     this.#text(this.#html.slice(start, endIndex), endIndex - 1);
     this.#cursor = endIndex;
   }
 
-  override ontextentity(codePoint: number, endIndex: number): void {
+  ontextentity(codePoint: number, endIndex: number): void {
     this.#text(String.fromCodePoint(codePoint), endIndex - 1);
     this.#cursor = endIndex;
   }
 
-  override onopentagname(start: number, endIndex: number): void {
+  onopentagname(start: number, endIndex: number): void {
     const written = this.#html.slice(start, endIndex).toLowerCase();
     // HTML reads an `image` as an `img`, and SVG's own `image` stays one.
     const name = written === "image" && !this.isInForeignContext() ? "img" : written;
     this.#openTag = { name, start: start - 1, attributes: undefined };
   }
 
-  override onattribname(start: number, endIndex: number): void {
+  onattribname(start: number, endIndex: number): void {
     this.#attributeName = this.#html.slice(start, endIndex).toLowerCase();
   }
 
-  override onattribdata(start: number, endIndex: number): void {
+  onattribdata(start: number, endIndex: number): void {
     this.#attributeValue += this.#html.slice(start, endIndex);
   }
 
-  override onattribentity(codePoint: number): void {
+  onattribentity(codePoint: number): void {
     this.#attributeValue += String.fromCodePoint(codePoint);
   }
 
-  override onattribend(): void {
+  onattribend(): void {
     if (this.#openTag !== undefined) {
       this.#openTag.attributes ??= new Map();
       if (!this.#openTag.attributes.has(this.#attributeName)) {
@@ -166,11 +166,11 @@ class SourceTokens extends Parser {
     this.#attributeValue = "";
   }
 
-  override onopentagend(endIndex: number): void {
+  onopentagend(endIndex: number): void {
     this.#endOpenTag(endIndex, false);
   }
 
-  override onselfclosingtag(endIndex: number): void {
+  onselfclosingtag(endIndex: number): void {
     this.#endOpenTag(endIndex, true);
   }
 
@@ -181,7 +181,7 @@ class SourceTokens extends Parser {
     const attributes = this.#openTag.attributes ?? emptyAttributes;
     this.#openTag = undefined;
     this.#flushText();
-    const depth = this.#depth;
+    const depth = this.#open.length;
     if (name === "script" || name === "style") {
       if (trailingSlash) {
         this.queue.push({
@@ -211,10 +211,9 @@ class SourceTokens extends Parser {
       insertAt: trailingSlash ? this.#slashBefore(end) : end,
     });
     if (selfClosing) return;
-    this.#foreign[depth + 1] =
-      foreignElements.has(name) ||
-      (!htmlIntegrationPoints.has(name) && this.#foreign[depth] === true);
-    this.#depth = depth + 1;
+    const foreign =
+      foreignElements.has(name) || (!htmlIntegrationPoints.has(name) && this.isInForeignContext());
+    this.#open.push({ name, foreign });
   }
 
   // Only whitespace can stand between a self-closing tag's slash and its ">".
@@ -224,7 +223,7 @@ class SourceTokens extends Parser {
     return at;
   }
 
-  override onclosetag(start: number, endIndex: number): void {
+  onclosetag(start: number, endIndex: number): void {
     this.#cursor = endIndex + 1;
     const name = this.#html.slice(start, endIndex).toLowerCase();
     const tagStart = start - 2;
@@ -232,9 +231,11 @@ class SourceTokens extends Parser {
       if (name === this.#openRaw.name) this.#closeRaw(tagStart, endIndex);
       return;
     }
+    const depth = this.#open.findLastIndex((element) => element.name === name);
+    if (depth === -1) return;
     this.#flushText();
-    this.#depth = Math.max(0, this.#depth - 1);
-    this.queue.push({ kind: "close", name, depth: this.#depth, start: tagStart, end: endIndex });
+    this.#open.length = depth;
+    this.queue.push({ kind: "close", name, depth, start: tagStart, end: endIndex });
   }
 
   #closeRaw(closeStart: number, end: number): void {
@@ -250,12 +251,12 @@ class SourceTokens extends Parser {
     this.#cursor = endIndex + 1;
   }
 
-  override oncomment(_start: number, endIndex: number): void {
+  oncomment(_start: number, endIndex: number): void {
     this.#notText(endIndex);
   }
 
   // As the Parser does, CDATA is text in SVG and MathML and a comment elsewhere.
-  override oncdata(start: number, endIndex: number, endOffset: number): void {
+  oncdata(start: number, endIndex: number, endOffset: number): void {
     if (this.isInForeignContext()) {
       this.#text(this.#html.slice(start, endIndex - endOffset), endIndex);
       this.#cursor = endIndex + 1;
@@ -264,15 +265,15 @@ class SourceTokens extends Parser {
     }
   }
 
-  override ondeclaration(_start: number, endIndex: number): void {
+  ondeclaration(_start: number, endIndex: number): void {
     this.#notText(endIndex);
   }
 
-  override onprocessinginstruction(_start: number, endIndex: number): void {
+  onprocessinginstruction(_start: number, endIndex: number): void {
     this.#notText(endIndex);
   }
 
-  override onend(): void {
+  onend(): void {
     this.#closeRaw(this.#html.length, this.#html.length - 1);
     this.#flushText();
   }
@@ -286,7 +287,7 @@ export function* scanHtml(html: string): Generator<HtmlToken> {
   let chunkSize = 512;
   while (offset < html.length) {
     const next = Math.min(html.length, offset + chunkSize);
-    reader.write(html.slice(offset, next));
+    reader.tokenizer.write(html.slice(offset, next));
     offset = next;
     chunkSize = 8192;
     if (reader.queue.length > 0) {
@@ -294,7 +295,7 @@ export function* scanHtml(html: string): Generator<HtmlToken> {
       reader.queue.length = 0;
     }
   }
-  reader.end();
+  reader.tokenizer.end();
   if (reader.queue.length > 0) yield* reader.queue;
 }
 
