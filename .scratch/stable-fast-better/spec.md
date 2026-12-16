@@ -1,6 +1,6 @@
 # Stable, fast and better: the 2026-12-14 orchestration
 
-Status: claimed
+Status: resolved
 
 The owner asked, in the orchestrator thread on 2026-12-14, for three workstreams run asynchronously by an orchestrator session:
 
@@ -39,3 +39,24 @@ None of these has a ticket yet; phase B files the ones the owner wants.
 ### 2026-12-15: the design-system skills
 
 **Deferred:** `better-design-system` and `setup-design-system` aren't installed. Checked on 2026-12-15: neither is in `github.com/jakubkrehel/skills` at its head (`f8457b0`, 17 skills) or on its skills.sh registry page, and both interfaces.dev pages give the install command only to magazine readers. Every other interfaces.dev skill is installed and in use. Installing these two needs the owner's reader command.
+
+### 2026-12-16: closed
+
+**Result:** all three workstreams are done, merged into local `main` and not pushed.
+
+1. **Stable and fast:** every ticket in `.scratch/codebase-architecture/` and `.scratch/performance-pass/` is resolved, except two the owner agreed to leave as `wontfix`: architecture 05 (Worker error logging) and performance 03 (a base set in the math cut).
+2. **A better interface:** phase B filed each of the phase A audit's nine items, and each is resolved:
+   - item 1: interface-polish 01;
+   - item 2: interface-polish 02;
+   - item 3: interface-polish 03;
+   - item 4: interface-polish 04;
+   - item 5: back-to-the-library 01. The owner then dropped the end-of-page link, so the way back stays inside Contents (that ticket's 2026-12-15 comment);
+   - item 6: interface-polish 05;
+   - item 7: interface-polish 08;
+   - item 8: interface-polish 06;
+   - item 9: interface-polish 07.
+
+   The Library's new shape and the way back, which phase A prototyped, are resolved in `library-front-page` 01 and `back-to-the-library` 01.
+3. **Faster checks:** every ticket in `.scratch/faster-checks/` is resolved.
+
+This supersedes the 2026-12-14 **Unresolved** on architecture tickets 05 and 07: the owner decided both, and their comments record how. The **Deferred** on the two design-system skills still stands.
