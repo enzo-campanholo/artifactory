@@ -18,6 +18,7 @@ What each of the five seams in `CODING_STANDARDS.md` owns, and what none tests.
 - an MDX syntax error at its line; every broken component rule in one run as `component-rule`, each at its own tag, found by the name the entry imports the component as: a Stage, a `Matching` and a `Figure` naming every rule they break in one line, two Stages in one entry, an imported drawing's own rules at the `Figure`, figure `Stepper` or Stage that draws it, named as the Stage's own at a Stage, the entry's start when the entry's tags and the page's components of that kind don't count the same, and the config, as a platform change, on a page that isn't an artifact's
 - a numeric question's key that can't work failing as `component-rule`, with the scoring module's reason
 - html-validate failures mapped to the source, an entry that isn't `index.mdx`, and the build's warnings
+- the nesting the reader of rendered HTML gives elements HTML nests but no build pass yet reads nested, such as an output in a button, asserted on the reader's tokens since no built page can show it
 - a stale component reference, unformatted code, unused files and misplaced tests
 - every failure in one run, the closing block, skipped built-output steps after a failed build, or only for the artifacts with a broken component when that is all that failed, and no question manifest, public paths manifest or build ID after one
 - a build's failures kept, and none added, by another Astro command (`astro sync`) run in its checkout while it builds
