@@ -282,7 +282,7 @@
       "caption": {
         "displayName": "Caption",
         "cssVar": "--font-size-caption",
-        "purpose": "Figure and diagram captions, the answer fields' label, the model answer's and the explanation's headings and the right answer's label."
+        "purpose": "Figure and diagram captions, set from the text edge within the small measure (30em, about 70 characters a line), the answer fields' label, the model answer's and the explanation's headings and the right answer's label."
       },
       "label": {
         "displayName": "Label",
@@ -292,7 +292,7 @@
       "body": {
         "displayName": "Body",
         "cssVar": "--font-size-body",
-        "purpose": "Prose, prompts, options and the answer field within the 37rem measure (about 70 characters a line, a textbook's type area); strong 600."
+        "purpose": "Prose, prompts, options and the answer field within the 37rem measure (about 70 characters a line, a textbook's type area); strong 600. A note opened under its paragraph is 0.85em within the small measure (30em)."
       },
       "code": {
         "displayName": "Code",
@@ -506,7 +506,7 @@
       "name": "Note Marker",
       "kind": "chip",
       "refersTo": "note-marker",
-      "description": "The folded marginal note below 80rem: a 1px boxed NOTA, reversed when open.",
+      "description": "The folded marginal note below 80rem: a 1px boxed NOTA, reversed when open; the opened note runs between 1px rules across the column, its text within the small measure (30em).",
       "html": "<p class=\"ds-p\">A força resultante é nula em equilíbrio.<button class=\"ds-note\" aria-expanded=\"false\">Nota</button></p>",
       "css": ".ds-p { font-family: var(--font-body); font-size: var(--font-size-body); color: var(--color-text); } .ds-note { margin-inline-start: 0.375rem; padding: 0 0.375rem; border: var(--rule) solid var(--color-text); background: none; color: var(--color-text); font-family: var(--font-frame); font-stretch: var(--font-stretch-frame); font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; line-height: 1.25rem; text-transform: uppercase; vertical-align: 1px; cursor: pointer; } .ds-note:hover { background: var(--color-surface-subtle); } .ds-note[aria-expanded=\"true\"] { background: var(--color-text); color: var(--color-surface); } .ds-note:focus-visible { outline: var(--stroke) solid var(--color-text); outline-offset: 3px; }"
     },
@@ -664,7 +664,7 @@
       },
       {
         "name": "The Measure Rule",
-        "body": "The column is a textbook's type area: 37rem, so the body's 19px STIX Two Text holds about 70 characters a full line (60 to 75, rarely 78), in Portuguese as in English, and questions, step captions and list items about 65. The type size and the 1.6 leading set the page's colour; the measure keeps the eye's return to the next line short, as a printed maths textbook's does. Everything in the column holds to it: the running head, every rule, prose, questions, code, tables, figures, D2 diagrams and Stages, so the page has one type area and one right edge. Nothing breaks out of it: code or a table wider than the column scrolls sideways, a figure scales down, and a `beside` Stage whose drawing, 24px and table don't fit in it sets its tables under the drawing. A wider screen widens the margins, never the measure; a narrower one narrows the column below it. The Library and the drafts page take the same column on screen, so the running head stands at the same width on every page; paper takes every page's own width (see Print).",
+        "body": "The column is a textbook's type area: 37rem, so the body's 19px STIX Two Text holds about 70 characters a full line (60 to 75, rarely 78), in Portuguese as in English, and questions, step captions and list items about 65. The type size and the 1.6 leading set the page's colour; the measure keeps the eye's return to the next line short, as a printed maths textbook's does. Everything in the column holds to it: the running head, every rule, prose, questions, code, tables, figures, D2 diagrams and Stages, so the page has one type area and one right edge. Nothing breaks out of it: code or a table wider than the column scrolls sideways, a figure scales down, and a `beside` Stage whose drawing, 24px and table don't fit in it sets its tables under the drawing. A wider screen widens the margins, never the measure; a narrower one narrows the column below it. The Library and the drafts page take the same column on screen, so the running head stands at the same width on every page; paper takes every page's own width (see Print). The small measure, `--measure-small` (30em of the text's own size), holds the two smaller styles that run across the column to the same line as the prose: a figure's, diagram's or Stage's caption (Archivo at 88%, 0.875rem, about 420px) and a note opened under its paragraph (STIX Two Text at 0.85em, about 485px). Both faces set about 0.43em a character, so each holds about 70 characters a full line, 73 at most, in Portuguese as in English; across the whole column they ran to 103 and 86 characters, longer lines than the prose's in smaller type. The caption sets from the text edge, under a drawing that is often wider, as every line in the column does (the Text Edge Rule): never centred, so its number stands on the edge the column's text starts on. An opened note's text stops at the small measure while its two rules still run to the column's right edge. In em, it follows the text's size, so it holds at a larger default font and on paper, where the column is wider; where the column is narrower than it, as on a phone, the column sets the line. A note in the notes column (80rem and up) keeps that column's width.",
         "section": "layout"
       },
       {
