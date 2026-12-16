@@ -1,5 +1,7 @@
 # Codebase architecture and stability survey
 
+Status: resolved
+
 Source: the architecture and stability survey of 2026-12-14, made with the `improve-codebase-architecture` skill (steps 1 and 2 only) at `acea020`. The survey's HTML report was written outside the repo; this spec carries everything the tickets need.
 
 ## Scope
@@ -62,3 +64,7 @@ S8 and S9 aren't tickets: S8 is unverified and sits in the test suites being res
 **Approved:** the owner asked for this survey in the orchestrator thread on 2026-12-14. Implementation of each ticket is approved for the orchestrator to schedule unless the ticket says it needs an owner decision.
 
 **Unresolved:** tickets 05 and 07 each need an owner decision, named in the ticket's own comment. Neither blocks the other tickets.
+
+### 2026-12-16: closed
+
+Every ticket is settled: 01–04 and 06–11 resolved, 05 wontfix. The decisions 05 and 07 needed were left by the owner to the orchestrator and are recorded in their own comments, and the owner confirmed ticket 11's test on 2026-12-16. Nothing in the survey is left open.
