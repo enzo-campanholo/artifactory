@@ -24,3 +24,12 @@ Blocked by: None (can start immediately)
 ### 2026-12-16: claimed
 
 Owner: an implementation sub-agent of the orchestrator thread (`11d25e9d-4a87-4999-ba7d-33fecc521dca`); no delegated agents. Where: branch `t3/probe-long-cache`, from `main` at `6968d43`. Scope as [approved](#2026-12-16-approved).
+
+### 2026-12-16: handoff
+
+Owner: the implementation sub-agent above; delegated agents none.
+Where: this worktree, `t3/probe-long-cache`, HEAD `e698505` plus this comment; not pushed.
+Done: the probe's cache checks, the stand-in's zone rule and their tests (`5724124`), README and test-seams (`e698505`); `tests/check/probe.test.ts` passes, 17 tests; check scoped to that file, `unknown`.
+Partial: none. Findings: none due.
+Decisions: [approved](#2026-12-16-approved).
+Running: none. Next: the full `pnpm check` on this commit, then close.
