@@ -107,7 +107,7 @@ Running: none. Next: the owner chooses an option; on B, apply `.look/perf04/prot
 
 **Approved:** the owner chose option 3, in the orchestrator thread (`11d25e9d-4a87-4999-ba7d-33fecc521dca`) on 2026-12-16: a zone-level Cloudflare rule. That supersedes the **Unresolved** above. The Worker, `wrangler.jsonc` and `public/_headers` stay as they are, so no page changes on a first visit. The site's route is a Workers custom domain (`wrangler.jsonc` › `routes`), and a custom domain needs its zone on Cloudflare, so the zone exists.
 
-**For the owner (ready-for-human):** in the zone's dashboard, Rules › Create rule › Response Header Transform Rule:
+**For the owner (ready-for-human):** open the domain itself in the dashboard, not the account home. Its sidebar has Rules › Overview, which <https://dash.cloudflare.com/?to=/:account/:zone/rules/overview> also opens after you pick the account and domain. Then choose Create rule › Response Header Transform Rule:
 - **Expression:** `(starts_with(http.request.uri.path, "/_astro/") and http.response.code eq 200)`.
 - **Action:** *Set static*, header `Cache-Control`, value `public, max-age=31536000, immutable`. *Set*, not *Add*, replaces the asset server's own `Cache-Control`.
 
