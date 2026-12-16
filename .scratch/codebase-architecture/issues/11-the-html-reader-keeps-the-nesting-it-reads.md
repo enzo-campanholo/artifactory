@@ -1,6 +1,6 @@
 # 11: The HTML reader keeps the nesting it reads
 
-Status: ready-for-agent
+Status: claimed
 
 Source: [ticket 10](10-one-reader-of-rendered-html-for-build-time-passes.md)'s 2026-12-15 verification comment.
 
