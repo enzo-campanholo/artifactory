@@ -1,10 +1,3 @@
----
-version: 1
-slug: "src-artifactlayout-astro"
-primary_target: "src/ArtifactLayout.astro"
-related_targets: []
----
-
 # Artifact page
 
 Shaped and approved by the owner, in the technical standard.
@@ -12,7 +5,7 @@ Shaped and approved by the owner, in the technical standard.
 ## Scope and mode
 
 - **Mode:** Read, with Operate moments at the questions and attempts.
-- **In:** the whole visual world: `src/tokens.css`, `ArtifactLayout` and its parts (masthead, contents rail, phone bar and contents sheet, the end of the page with the attempts history), `LibraryLayout`, `StateNotices`, the questions (`SingleChoice`, `OpenQuestion`, `Question`), `Stepper`, `Diagram` and `Figure` framing, D2 and figure token maps, code and math styling, the catalog pages, and `DESIGN.md` with `.impeccable/design.json` at finish.
+- **In:** the whole visual world: `src/tokens.css`, `ArtifactLayout` and its parts (masthead, contents rail, phone bar and contents sheet, the end of the page with the attempts history), `LibraryLayout`, `StateNotices`, the questions (`SingleChoice`, `OpenQuestion`, `Question`), `Stepper`, `Diagram` and `Figure` framing, D2 and figure token maps, code and math styling, the catalog pages, and `DESIGN.md`.
 - **Untouched:** the artifact contract (what an artifact may import and write), the state store and transports, scoring, routes, and the artifact content model.
 - **Fidelity:** production-ready, both themes and print.
 
@@ -91,5 +84,3 @@ These came out of the owner's notes on rounds 5–7. Each is a rule for every co
 **FIRST VIEWPORT:** On 1440, the rail at the left (x 108–336): "SUMÁRIO" over ruled rows with the current section reversed, "Você parou na questão N." and a full-width black button, Recomeçar as a text link. The centred 592px column (the 37rem measure): a running head (← Biblioteca / N seções · N questões) over a 4px rule, the subject (Archivo 800, 72%) and published date between 1px rules, the title in Archivo 700 at 50px, the lede, then section 1 under its rule with "1" hanging at x 372. Notes in the right column level with their paragraph. On the phone, the same masthead, the folded contents line, and the bottom bar on scroll.
 
 **FORM:** The technical standard: grounded candidate 5 of 7 on the round-5 list, assigned by the roll and chosen by the owner, then refined over rounds 6 and 7 (no colour chosen). seed: none (unavailable). Raises: the measure holds while margins grow (expedition press); a note sits level with the line it annotates (daylight section); every option stays visible and the chosen one is set heavier (cathode numeral stack); state is carried by line form, not colour (spectrograph rail); every size steps on one grid (Swiss poster wall); every Library row uses one label layout (sneaker box wall).
-
-FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance

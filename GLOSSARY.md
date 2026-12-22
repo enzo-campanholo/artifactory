@@ -205,5 +205,5 @@ The questions an attempt answered and marked wrong, so the owner knows what to s
 _Avoid_: Mistakes, wrong list, errors
 
 **Throwaway state**:
-Artifact state that starts empty on every page load and never reaches the real store. Every place except the deployed platform uses it: local previews, the catalog and impeccable live mode. On the deployed platform, a visitor's page uses it too.
+Artifact state that starts empty on every page load and never reaches the real store. Every place except the deployed platform uses it: local previews and the catalog. On the deployed platform, a visitor's page uses it too.
 _Avoid_: Mock state, test state, fake data

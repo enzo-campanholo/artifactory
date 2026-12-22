@@ -73,7 +73,7 @@ Seam 1 keeps every failure line for a build's steps, the printed steps in the bu
 
 ## Not tested automatically
 
-Whether `pnpm look`'s shots read well (agents judge each one against its `alt` or caption), the CI workflow, Access login and routing (what the public Access script, `scripts/public-access.ts`, actually opens on the live account, and what the live site answers `pnpm probe`; both are tested against the stand-ins above, and the probe, which CI runs after every deploy, is the check on the live site), browser accessibility (the design system checks it with impeccable), and external links.
+Whether `pnpm look`'s shots read well (agents judge each one against its `alt` or caption), the CI workflow, Access login and routing (what the public Access script, `scripts/public-access.ts`, actually opens on the live account, and what the live site answers `pnpm probe`; both are tested against the stand-ins above, and the probe, which CI runs after every deploy, is the check on the live site), browser accessibility, and external links.
 
 Under happy-dom, `tests/stepping` can't reach these, so `pnpm look` and the catalog are the check on them:
 

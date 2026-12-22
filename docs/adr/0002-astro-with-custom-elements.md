@@ -16,5 +16,5 @@ We chose custom elements over framework islands for three reasons:
 ## Consequences
 
 - Astro ships major versions often (three in 18 months), so versions are pinned exactly and upgraded on purpose.
-- The design system is its own pnpm workspace package, so impeccable finds `design-system/PRODUCT.md` (`impeccable live --target design-system`). Its catalog pages live in the package but are built into the platform site at `/catalog/` through the package's `catalog()` integration, not as a separate Astro site, because diagrams and math render through the platform's config. Impeccable live attaches to the catalog through the root dev server.
+- The design system is its own pnpm workspace package. Its catalog pages live in the package but are built into the platform site at `/catalog/` through the package's `catalog()` integration, not as a separate Astro site, because diagrams and math render through the platform's config.
 - Cloudflare has owned Astro since 2026-01. This counted neither for nor against it.

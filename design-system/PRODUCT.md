@@ -1,7 +1,5 @@
 # Product
 
-<!-- impeccable:product-schema 1 -->
-
 ## Platform
 
 web
@@ -21,14 +19,14 @@ The stack was decided by artifactory, the platform that renders these artifacts.
   - **Scientific figures:** hand-written SVG coloured only with tokens.
 - **Packaging:** this design system is the `design-system/` package of a pnpm workspace in the artifactory repo.
   - Its `exports` are its public API, and artifacts import nothing else from it.
-  - It has its own catalog, which shows every component in every state on throwaway state. Its pages are in `catalog/`, and the platform's site serves them at `/catalog/`, so `pnpm dev` at the repo root runs it. Impeccable live runs against it.
+  - It has its own catalog, which shows every component in every state on throwaway state. Its pages are in `catalog/`, and the platform's site serves them at `/catalog/`, so `pnpm dev` at the repo root runs it.
 
 ## Users
 
 **Primary: the agents that read the system.** They are Claude Code and Codex sessions in the artifactory repo, local or cloud. They are the system's real reader, and there are two kinds:
 
 - *Artifact agents* build artifacts. They read `COMPONENTS.md` and the `artifact` skill, and nothing else from this package.
-- *Platform agents* build this system, locally and with impeccable. They read this file, `DESIGN.md` and the catalog.
+- *Platform agents* build this system. They read this file, `DESIGN.md` and the catalog. `ARTIFACT-PAGE.md` holds the brief the owner approved for the artifact page, with their standing rules for every component.
 
 Humans mostly meet the system through what the agents produce.
 
