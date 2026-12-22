@@ -44,7 +44,7 @@ exec_in_scope() {
   exec "$@"
 }
 
-# Cache the Nix devShell's PATH prefix, CHROME_PATH and MINIFLARE_WORKERD_PATH keyed by flake.nix +
+# Cache the Nix devShell's PATH prefix and CHROME_PATH keyed by flake.nix +
 # flake.lock, with a Nix profile GC root so store paths stay alive. Avoids ~1.8s / ~450 MB of
 # `nix develop` startup on every invocation while rebuilding automatically on flake edits or GC.
 load_nix_env() {
@@ -58,15 +58,14 @@ load_nix_env() {
 
   try_source_env() {
     [[ -f $cache_file ]] || return 1
-    local NIX_DEV_PATH="" cached_chrome="" cached_workerd=""
+    local NIX_DEV_PATH="" cached_chrome=""
     # shellcheck disable=SC1090
     source "$cache_file" || return 1
-    [[ -n $NIX_DEV_PATH && -x $cached_chrome && -x $cached_workerd ]] || return 1
+    [[ -n $NIX_DEV_PATH && -x $cached_chrome ]] || return 1
     PATH="$NIX_DEV_PATH" command -v node > /dev/null 2>&1 || return 1
     PATH="$NIX_DEV_PATH" command -v pnpm > /dev/null 2>&1 || return 1
     export PATH="$NIX_DEV_PATH:$PATH"
     export CHROME_PATH="$cached_chrome"
-    export MINIFLARE_WORKERD_PATH="$cached_workerd"
     # Keep NixOS child `bash -c` subshells from sourcing `/etc/set-environment` and clobbering PATH.
     export IN_NIX_SHELL=impure
     export __ETC_PROFILE_DONE=1
@@ -85,8 +84,7 @@ dev_path=${PATH%:"$1"}
 if [[ $dev_path == "$PATH" || -z $dev_path ]]; then
   dev_path=$(printf '%s\n' "$PATH" | tr ':' '\n' | grep '^/nix/store/' | paste -sd ':' -)
 fi
-printf 'NIX_DEV_PATH=%q\ncached_chrome=%q\ncached_workerd=%q\n' \
-  "$dev_path" "${CHROME_PATH-}" "${MINIFLARE_WORKERD_PATH-}"
+printf 'NIX_DEV_PATH=%q\ncached_chrome=%q\n' "$dev_path" "${CHROME_PATH-}"
 EOF
   then
     mv -f "$tmp" "$cache_file"

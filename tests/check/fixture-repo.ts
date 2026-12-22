@@ -11,6 +11,8 @@ const run = promisify(execFile);
 const repoRoot = join(import.meta.dirname, "../..");
 export const checkTimeout = 300_000;
 const leftOut = ["tests/", ...pathsUnreadByTests];
+// vitest.config.ts names this setup file, and knip fails a config that names a missing one.
+const storeSetupFile = "tests/store/page-per-test.ts";
 
 export interface CommandRun {
   exitCode: number;
@@ -40,7 +42,11 @@ function listPlatformFiles(): Promise<string[]> {
   }).then(({ stdout }) =>
     stdout
       .split("\n")
-      .filter((file) => file !== "" && !leftOut.some((prefix) => file.startsWith(prefix))),
+      .filter(
+        (file) =>
+          file === storeSetupFile ||
+          (file !== "" && !leftOut.some((prefix) => file.startsWith(prefix))),
+      ),
   );
   return platformFilesPromise;
 }
