@@ -140,7 +140,7 @@ jobs:
             dist-worker/
           include-hidden-files: true
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 7
       - name: Deploy from here
         if: github.ref == 'refs/heads/main' && vars.ARTIFACTORY_DOMAIN != '' && steps.tests.outputs.needed == 'false'
         run: echo "DEPLOY=true" >> "$GITHUB_ENV"

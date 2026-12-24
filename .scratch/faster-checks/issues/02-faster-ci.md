@@ -32,6 +32,8 @@ GitHub's `ubuntu-24.04` runners for a public repo (four CPUs). Runners differ by
 - One runner, Vitest alone: 370 s with two workers, 291 s with four, 388 s with four and two full-scope checks at once, 322 s with four and four. More workers don't pay for the memory; more machines do.
 - `check evidence for a working tree` moved from `reporting.test.ts` to `check-evidence.test.ts`, unchanged, so the two can run on different machines. It is now the longest file, about 160 s, and sets how long a platform run takes.
 
+**Review:** an independent review of the diff found no way for untested code to deploy or for a test to go missing. Three points were taken: knip now runs again when code under `.scratch/` changes, since it reads those files; the build is kept 7 days rather than 1, so a failed deploy can be rerun by itself; and the artifact skill says how to read the log when several jobs fail.
+
 **What it costs a private copy:** its minutes are billed, rounded up per job. A platform push bills six jobs instead of one, each with about half a minute of setup, so it costs more minutes than before for a shorter wait; how many more isn't measured. An artifact push bills one more minute, for `Plan the tests`, less what the check now saves.
 
 **The `Deploy` job** was rehearsed on a throwaway branch with every outside call replaced (run 51677037338): it started once the check and the three shards had passed, unpacked the same 110 files the check built (equal SHA-256 over all of them), and `wrangler deploy --dry-run` accepted them. A real deploy through it is still to be seen, as this repo doesn't deploy.
