@@ -6,9 +6,20 @@
 
 Without `--last-passed`, `pnpm check` runs Vitest unless every file the tests read is as it was when they last passed on this machine. The type checks, ESLint, Prettier and knip are skipped the same way, each by the files it reads, and the log says `passed (not run again: …)`. When a step does run, ESLint, `tsc`, Prettier, `html-validate` and Vitest also reuse passing results for unchanged files and unaffected test files; set `ARTIFACTORY_FULL_VITEST=1` to run every Vitest file regardless of cached passes. A step that failed always runs again.
 
+## Jobs
+
+CI splits the gate so the slow part runs on several machines at once:
+
+- **Plan the tests** compares the push with the last commit that passed, by the rule above, and starts the test jobs only when they're needed.
+- **Tests 1/3** to **3/3** each run one shard of the test files, with `scripts/check/test-shard.ts`. Every test file is in exactly one shard; its list of slow files only evens out how long they take.
+- **Check** runs everything else, with `pnpm check --without-vitest`. When the tests aren't needed, it deploys too.
+- **Deploy** runs when the tests were needed, once they and the check have passed. It deploys the build the check made.
+
+`--without-vitest` is for CI. Locally it proves too little to publish on, so its result counts as `unknown` in [local evidence](../../../docs/agents/delegation.md#local-evidence).
+
 ## Deploy steps
 
-What each red step after the check means on `main`:
+What each red step after the check, or in the **Deploy** job, means on `main`:
 
 - **Close public paths** red: nothing was deployed, and an artifact going private may still be open.
 - **Open public paths** red: the new version is live, but an artifact going public may still be behind the sign-in.
