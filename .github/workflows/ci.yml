@@ -112,12 +112,24 @@ jobs:
           restore-keys: d2-
       # Asked again rather than waiting for `plan`, which would hold up every artifact push.
       - *tests-needed
+      # The passes the check remembers, each keyed by what it read. Used only when the tests aren't
+      # needed either: a platform change gets every step run from scratch.
+      - if: steps.tests.outputs.needed == 'false'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules/.cache/check-passed
+          key: check-passed-${{ github.sha }}-${{ github.run_attempt }}
+          restore-keys: check-passed-
       - id: check
         run: pnpm check --without-vitest 2>&1 | tee "$RUNNER_TEMP/check.log"
         env:
           # On branches too, so a branch run checks the same build main deploys.
           PUBLIC_STATE_TRANSPORT: http
       - *annotate
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules/.cache/check-passed
+          key: check-passed-${{ github.sha }}-${{ github.run_attempt }}
       - name: Leave the deploy until the tests pass
         if: github.ref == 'refs/heads/main' && vars.ARTIFACTORY_DOMAIN != '' && steps.tests.outputs.needed == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

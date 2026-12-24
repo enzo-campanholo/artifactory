@@ -12,7 +12,7 @@ CI splits the gate so the slow part runs on several machines at once:
 
 - **Plan the tests** compares the push with the last commit that passed, by the rule above, and starts the test jobs only when they're needed.
 - **Tests 1/3** to **3/3** each run one shard of the test files, with `scripts/check/test-shard.ts`. Every test file is in exactly one shard; its list of slow files only evens out how long they take.
-- **Check** runs everything else, with `pnpm check --without-vitest`. When the tests aren't needed, it deploys too.
+- **Check** runs everything else, with `pnpm check --without-vitest`. When the tests aren't needed, it also reuses the passes earlier runs saved for the steps whose files haven't changed (`passed (not run again: …)`), and deploys. After a platform change it runs every step.
 - **Deploy** runs when the tests were needed, once they and the check have passed. It deploys the build the check made.
 
 `--without-vitest` is for CI. Locally it proves too little to publish on, so its result counts as `unknown` in [local evidence](../../../docs/agents/delegation.md#local-evidence).
