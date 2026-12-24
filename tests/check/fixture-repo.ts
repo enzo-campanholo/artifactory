@@ -170,7 +170,7 @@ export async function headCommit(repo: FixtureRepo): Promise<string> {
 
 async function checkIn(root: string, args: string[]): Promise<CheckRun> {
   // Invoke the same command `package.json`'s `check` script runs without spawning pnpm each time.
-  // `reporting.test.ts` still exercises `pnpm check` directly.
+  // `check-evidence.test.ts` still exercises `pnpm check` directly.
   const check = () =>
     runIn(root, process.execPath, [
       "scripts/heavy-command.ts",

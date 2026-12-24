@@ -2,6 +2,7 @@ import { mkdirSync } from "node:fs";
 import { readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
+import type { Failure } from "../../../src/check-failure.ts";
 import { atomicJson, readJson } from "../../heavy-state.ts";
 import { runTool } from "../run-tool.ts";
 import { pathsUnreadByTests, vitestStepName } from "../seams.ts";
@@ -53,20 +54,20 @@ function rememberPassedKeys(root: string, fresh: string[]): void {
   atomicJson(cachePath(root), merged);
 }
 
-export const vitest: Step = {
+export const vitest = {
   name: vitestStepName,
   // The browser acceptance runs only when asked for, so a pass without it says nothing about it.
   ...(process.env.ARTIFACTORY_BROWSER_ACCEPTANCE === "1"
     ? {}
     : { reads: (file: string) => !pathsUnreadByTests.some((path) => file.startsWith(path)) }),
-  async run(root) {
+  async run(root: string, choose = (testFiles: string[]) => testFiles): Promise<Failure[]> {
     const browserAcceptance = process.env.ARTIFACTORY_BROWSER_ACCEPTANCE === "1";
     const forceAll = browserAcceptance || process.env.ARTIFACTORY_FULL_VITEST === "1";
     const before = computeTestKeys(root);
     if (before.testFiles.length === 0) return [];
 
     const cached = forceAll ? new Set<string>() : new Set(readPassedKeys(root));
-    const selectedTests = before.testFiles.filter((file) => {
+    const selectedTests = choose(before.testFiles).filter((file) => {
       const key = before.keyByTest.get(file);
       return key === undefined || !cached.has(key);
     });
@@ -88,6 +89,7 @@ export const vitest: Step = {
     await rm(reportFile, { force: true });
     if (report === undefined) return unexplainedExit("vitest", "vitest.config.ts", vitestRun);
     const { testResults } = JSON.parse(report) as VitestReport;
+    console.log(`Vitest ran ${String(testResults.length)} files: ${resultCounts(testResults)}`);
     let printed = false;
     const printReport = () => {
       if (!printed) console.log(vitestRun.output);
@@ -146,7 +148,15 @@ export const vitest: Step = {
       ? failures
       : unexplainedExit("vitest", "vitest.config.ts", vitestRun);
   },
-};
+} satisfies Step;
+
+function resultCounts(testResults: VitestReport["testResults"]): string {
+  const statuses = testResults.flatMap((file) => file.assertionResults.map((test) => test.status));
+  return [...new Set(statuses)]
+    .sort()
+    .map((status) => `${String(statuses.filter((other) => other === status).length)} ${status}`)
+    .join(", ");
+}
 
 function firstLine(text: string): string {
   return text.trim().split("\n")[0] ?? "";

@@ -24,7 +24,7 @@ Its `check.applicability` describes the latest local attempt:
 
 - `current`: a successful plain full check of this HEAD, with the source unchanged since.
 - `stale`: that pass, but HEAD or the source has changed.
-- `unknown`: a scoped or `--last-passed` run, a failure, an interrupted run, or source that changed during the check.
+- `unknown`: a scoped, `--without-vitest` or `--last-passed` run, a failure, an interrupted run, or source that changed during the check.
 - `none`: no local check evidence.
 
 When that `unknown` is a passing `--last-passed` run on a HEAD, `check.lastPassedRun` gives the HEAD it checked (`head`), the commit it compared with as a full SHA (`comparedWith`, `null` when that didn't resolve) and whether the source is unchanged since it started (`sourceUnchanged`). Otherwise it is `null`.
