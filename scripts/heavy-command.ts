@@ -244,14 +244,18 @@ const env = {
 };
 // Other projects' heavy commands on this machine take a turn on the same lock file, since two at once
 // outgrow its memory. It comes after this repo's queue, never before, so no two commands wait for
-// each other, and a job inside another, like a fixture repo's check, already has its turn. `exec`
+// each other, and a job inside another, like a fixture repo's check, already has its turn. A CI machine has one
+// project, and its fixture checks aren't inside another job, so they would only wait for each other. `exec`
 // keeps the PID the slot records and passes signals on; the kernel frees the lock when the job ends.
 const inTurn = [
   "-c",
   'exec 9>>"$0"; flock -n 9 || { echo "Waiting for another project\'s heavy command on this machine." >&2; flock 9; }; exec "$@"',
 ];
 const machineLock = join(process.env.XDG_RUNTIME_DIR ?? "", "heavy-commands.lock");
-const takesTurn = inherited.length === 0 && process.env.XDG_RUNTIME_DIR !== undefined;
+const takesTurn =
+  inherited.length === 0 &&
+  process.env.XDG_RUNTIME_DIR !== undefined &&
+  process.env.CI === undefined;
 const scoped = ["systemd-run", ...heavySlice, "-p", "MemoryMax=4G", "--", command, ...args];
 const child = !userScopes()
   ? spawn(command, args, { stdio: "inherit", env })
