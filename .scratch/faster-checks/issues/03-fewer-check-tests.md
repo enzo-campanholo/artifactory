@@ -10,7 +10,7 @@ Blocked by: 02
 - [x] Every assertion removed is still made somewhere, listed below.
 - [x] CI runs the tests of the check only when the check or its setup changed since the last commit that passed, and its log says which and why.
 - [x] A change to the check still gets those tests when the push after it fixes something else.
-- [ ] Measured on CI, before and after.
+- [x] Measured on CI, before and after.
 
 ## Comments
 
@@ -33,3 +33,14 @@ Left alone: the store's setup file and the global script in one run of `check-ca
 ### 2026-12-24: review
 
 An independent review of the first version found no way for a change under `scripts/` to go untested, and these gaps, all closed: `worker/tsconfig.json` and `design-system/package.json` were not on the list, though a local run counts them; nor was what `astro.config.ts` imports, nor the `README.md` one of the tests edits; nothing asserted any more that a stylesheet change leaves the type checks alone; and the shared run in `check-caches` could hide a fault, so its two tests have their own runs again.
+
+### 2026-12-24: measured
+
+Whole CI runs, on the same runners as ticket 02, which vary by up to half.
+
+| Push | Before | After |
+| --- | --- | --- |
+| The check or its setup changed | 186 s to 204 s | 160 s; 152 s and 173 s before the review's fixes |
+| Only the site or other tests changed | the same | 112 s, one run |
+
+604 tests passed before and 603 after, as two went, one was added and one moved. With a broken check on a branch, a push that changed only the site still ran the tests of the check and stayed red.
