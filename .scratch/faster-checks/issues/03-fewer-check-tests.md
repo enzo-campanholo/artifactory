@@ -40,7 +40,7 @@ Whole CI runs, on the same runners as ticket 02, which vary by up to half.
 
 | Push | Before | After |
 | --- | --- | --- |
-| The check or its setup changed | 186 s to 204 s | 160 s; 152 s and 173 s before the review's fixes |
+| The check or its setup changed | 186 s to 204 s | 160 s and 212 s; 152 s and 173 s before the review's fixes |
 | Only the site or other tests changed | the same | 112 s, one run |
 
 604 tests passed before and 603 after, as two went, one was added and one moved. With a broken check on a branch, a push that changed only the site still ran the tests of the check and stayed red.
