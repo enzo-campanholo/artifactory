@@ -21,7 +21,7 @@ The upstream repo is public. It holds the platform and one sample artifact, `art
 
 On NixOS, `node`, `pnpm` and `npx` exist only inside `nix develop`, so run every one of them through `scripts/heavy`, from the worktree root: `scripts/heavy pnpm check`, Prettier, ESLint, `tsc`, single test files (`scripts/heavy pnpm exec vitest run tests/store/device-copy.test.ts`) and scripts (`scripts/heavy node /absolute/path/to/screenshot-script.mjs`) included. Elsewhere, run them directly.
 
-- `scripts/heavy`, `pnpm build`, `pnpm check` and `pnpm look` wait in one queue every worktree shares. A queued command prints `Waiting to run …` with the running command's PID and checkout: leave it waiting.
+- `scripts/heavy`, `pnpm build`, `pnpm check` and `pnpm look` wait in one queue every worktree shares. A queued command prints `Waiting to run …` with the running command's PID and checkout: leave it waiting. After that queue, it also takes turns with other projects' heavy commands on the same machine (graeae's), on the lock file `$XDG_RUNTIME_DIR/heavy-commands.lock`; `Waiting for another project's heavy command` means one of those is running.
 - Inside a queued command, run the unwrapped inner executable: `pnpm build`, `pnpm check` and `pnpm look` take the queue themselves, and the queue isn't re-entrant, so `scripts/heavy` around one of them inside another queued command is refused.
 - End a turn only once every command you started has finished: the session ends with the turn and takes the command with it.
 - Exit 137 means a process was killed. Each `scripts/heavy` command runs in a 4 GB scope of its own, first in line for the out-of-memory killer, so systemd-oomd kills the command rather than the agent: inspect memory and running jobs before retrying.
