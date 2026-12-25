@@ -30,7 +30,13 @@ const unreadPaths = new Intl.ListFormat("en-GB", { type: "disjunction" }).format
   pathsUnreadByTests,
 );
 
-export async function testsVerdictSince(root: string, commit: string): Promise<TestsVerdict> {
+// CI plans the tests before anything is installed, so this imports no package.
+export async function verdictSince(
+  root: string,
+  commit: string,
+  firstRead: (changed: string[]) => string | undefined,
+  unaffected: string,
+): Promise<TestsVerdict> {
   let changed: string[];
   try {
     changed = await filesChangedSince(root, commit);
@@ -38,13 +44,17 @@ export async function testsVerdictSince(root: string, commit: string): Promise<T
     return { affected: true, reason: `can't compare with ${commit}: ${lastLine(error)}` };
   }
   if (changed.length === 0) return { affected: false, reason: `nothing changed since ${commit}` };
-  const firstReadFile = changed.find(
-    (file) => !pathsUnreadByTests.some((path) => file.startsWith(path)),
+  const read = firstRead(changed);
+  return read === undefined
+    ? { affected: false, reason: `every file changed since ${commit} is ${unaffected}` }
+    : { affected: true, reason: `${read} changed since ${commit}` };
+}
+
+export function testsVerdictSince(root: string, commit: string): Promise<TestsVerdict> {
+  return verdictSince(
+    root,
+    commit,
+    (changed) => changed.find((file) => !pathsUnreadByTests.some((path) => file.startsWith(path))),
+    `under ${unreadPaths}, which no test reads`,
   );
-  return firstReadFile === undefined
-    ? {
-        affected: false,
-        reason: `every file changed since ${commit} is under ${unreadPaths}, which no test reads`,
-      }
-    : { affected: true, reason: `${firstReadFile} changed since ${commit}` };
 }

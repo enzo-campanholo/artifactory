@@ -33,6 +33,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       tests-needed: ${{ steps.tests.outputs.needed }}
+      last-passed: ${{ steps.tests.outputs.last-passed }}
     steps:
       - &checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -85,9 +86,11 @@ jobs:
       # Keep this step's log, like the check's, ending with the `pnpm check: N failures` block: the
       # artifact skill reads it with `gh run view <id> --log-failed | tail -n 60`.
       - id: check
-        run: node scripts/check/test-shard.ts ${{ matrix.shard }}/3 2>&1 | tee "$RUNNER_TEMP/check.log"
+        run: node scripts/check/test-shard.ts ${{ matrix.shard }}/3 "$LAST_PASSED" 2>&1 | tee "$RUNNER_TEMP/check.log"
         env:
           PUBLIC_STATE_TRANSPORT: http
+          # Decides whether the tests of the check itself run.
+          LAST_PASSED: ${{ needs.plan.outputs.last-passed }}
       - &annotate
         if: failure() && steps.check.outcome == 'failure'
         run: node scripts/check/annotate.ts "$RUNNER_TEMP/check.log"
