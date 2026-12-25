@@ -5,7 +5,7 @@ import { vitest } from "./steps/vitest.ts";
 import { firstReadByTestsOfTheCheck, testsOfTheCheck } from "./vitest-partition.ts";
 
 // CI runs the tests on several machines at once, each running one shard. Seconds each slow file
-// took on a CI runner, so the shards end at about the same time. They decide only which shard runs
+// took on a CI runner when last timed, so the shards end at about the same time. They decide only which shard runs
 // a file: every test file is in exactly one, whether or not it is listed here.
 const slowFiles: Record<string, number> = {
   "tests/check/check-evidence.test.ts": 160,
