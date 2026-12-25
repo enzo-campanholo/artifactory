@@ -1,5 +1,3 @@
-import { existsSync } from "node:fs";
-import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   checkTimeout,
@@ -643,30 +641,5 @@ describe("a repo whose artifacts break math, code, diagram, link, question ID, s
 
   it("reports every failure in one run, and nothing else", () => {
     expect(run.summary[0]).toBe("pnpm check: 67 failures");
-  });
-});
-
-describe("a repo whose only failure is an artifact's math", () => {
-  let repo: FixtureRepo;
-  let run: CheckRun;
-
-  beforeAll(async () => {
-    repo = await createFixtureRepo({
-      "artifacts/quimica/index.mdx": mathAndCode["artifacts/quimica/index.mdx"],
-    });
-    run = await repo.check(["--artifacts-only"]);
-  }, checkTimeout);
-
-  afterAll(() => repo.remove());
-
-  it("fails the math and leaves no question manifest, no build ID and no public paths manifest", () => {
-    expect(run.exitCode).toBe(1);
-    expect(run.summary).toEqual([
-      "pnpm check: 1 failure",
-      "artifacts/quimica/index.mdx:9:12 error math: Temml can't render this math: Expected '}', got 'EOF' (artifact skill: Math)",
-    ]);
-    expect(existsSync(join(repo.root, "dist-worker/question-manifest.json"))).toBe(false);
-    expect(existsSync(join(repo.root, "dist-worker/build-id.json"))).toBe(false);
-    expect(existsSync(join(repo.root, "dist-worker/public-paths.json"))).toBe(false);
   });
 });

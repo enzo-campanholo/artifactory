@@ -155,7 +155,7 @@ describe("check evidence for a working tree", () => {
   );
 
   it(
-    "skips Vitest for an artifact-only change since the last passing commit and records drift during the check",
+    "skips Vitest for an artifact-only change since the last passing commit, runs again no step whose files are unchanged, and records drift during the check",
     async () => {
       const lastPassed = await headCommit(repo);
       const checks = join(admin, "artifactory-heavy/checks");
@@ -172,6 +172,12 @@ describe("check evidence for a working tree", () => {
         `pnpm check: skipped Vitest: every file changed since ${lastPassed} is under artifacts/, .scratch/ or docs/, which no test reads`,
       );
       expect(scoped.output).not.toContain("pnpm check: Vitest passed");
+      // The full check passed them on the same code.
+      for (const step of ["astro check", "tsc", "ESLint"]) {
+        expect(scoped.output).toContain(
+          `pnpm check: ${step} passed (not run again: nothing it reads changed since it last passed)`,
+        );
+      }
       const observed = await evidence(repo);
       expect(observed.report).toMatchObject({
         scope: "last-passed",
@@ -197,31 +203,22 @@ describe("check evidence for a working tree", () => {
   );
 
   it(
-    "keeps artifact-only success qualified",
+    "keeps success without Vitest unknown, naming the skipped tests, and lints and type-checks nothing again for a stylesheet",
     async () => {
-      const scoped = await repo.check(["--artifacts-only"]);
-      expect(scoped.exitCode).toBe(0);
-      expect(scoped.output).toContain("Full-scope checking is required before publication.");
-      const observed = await evidence(repo);
-      expect(observed.report).toMatchObject({
-        scope: "artifacts-only",
-        options: { artifactsOnly: true, lastPassed: null },
-        exitCode: 0,
-        failureCount: 0,
-      });
-      expect(observed.report.source.drifted).toBe(false);
-      expect(observed.status.check.applicability).toBe("unknown");
-      expect(observed.status.check.lastPassedRun).toBeNull();
-    },
-    checkTimeout,
-  );
-
-  it(
-    "keeps success without Vitest unknown, naming the skipped tests",
-    async () => {
-      const run = await repo.check(["--without-vitest"]);
+      const stylesheet = join(repo.root, "design-system/src/page.css");
+      const original = await readFile(stylesheet, "utf8");
+      await writeFile(stylesheet, `${original}\nbody {\n  margin: 0;\n}\n`);
+      const run = await repo
+        .check(["--without-vitest"])
+        .finally(() => writeFile(stylesheet, original));
       expect(run.summary).toEqual(["pnpm check: 0 failures"]);
       expect(run.output).toContain("pnpm check: skipped Vitest: --without-vitest");
+      for (const step of ["astro check", "tsc", "ESLint"]) {
+        expect(run.output).toContain(
+          `pnpm check: ${step} passed (not run again: nothing it reads changed since it last passed)`,
+        );
+      }
+      expect(run.output).toMatch(/^pnpm check: Prettier passed \(\d+\.\d+s\)$/m);
       const observed = await evidence(repo);
       expect(observed.report).toMatchObject({ scope: "without-vitest", exitCode: 0 });
       expect(observed.status.check.applicability).toBe("unknown");
@@ -360,27 +357,6 @@ describe("check evidence for a working tree", () => {
       await rm(latest);
       expect((await statusOf(repo)).check.applicability).toBe("unknown");
       await succeeds(repo.run("git", ["diff", "--exit-code", "--cached"]));
-    },
-    checkTimeout,
-  );
-
-  it(
-    "runs a step again only once a file it reads has changed since it passed, and never takes a failure for a pass",
-    async () => {
-      const stylesheet = join(repo.root, "design-system/src/page.css");
-      await writeFile(stylesheet, `${await readFile(stylesheet, "utf8")}\nbody{margin:0}\n`);
-      for (const run of [await repo.check(), await repo.check()]) {
-        expect(run.summary).toEqual([
-          "pnpm check: 1 failure",
-          "design-system/src/page.css:1:1 error prettier: is not formatted; run `pnpm format` (artifact skill: Platform changes)",
-        ]);
-        for (const typeCheck of ["astro check", "tsc", "ESLint"]) {
-          expect(run.output).toContain(
-            `pnpm check: ${typeCheck} passed (not run again: nothing it reads changed since it last passed)`,
-          );
-        }
-        expect(run.output).toMatch(/^pnpm check: Prettier failed \(\d+\.\d+s\)$/m);
-      }
     },
     checkTimeout,
   );

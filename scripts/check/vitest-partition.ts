@@ -81,6 +81,55 @@ const targetedCheckScripts: Record<string, readonly string[]> = {
   ],
 };
 
+// Tests of the check itself, which run it several times over a fixture repo and take the longest:
+// what it runs again, what it remembers and what it records. The site is only something for it to
+// check, so a change to the site that passes the check doesn't change their result.
+export const testsOfTheCheck: readonly string[] = [
+  "tests/check/check-caches.test.ts",
+  "tests/check/check-evidence.test.ts",
+];
+
+// The site and the other tests. Everything else, a new kind of file included, counts as the check's.
+const sitePrefixes = [
+  "src/",
+  "design-system/",
+  "worker/",
+  "migrations/",
+  "public/",
+  "assets/",
+  "tests/",
+  ".agents/",
+  ".claude/",
+  ...pathsUnreadByTests,
+];
+
+// Whether the tests of the check depend on a file: the check's scripts, the configs wherever they are,
+// the lockfile and the workflow, the README.md one of those tests edits, and whatever the check, its
+// build or those tests import from the site's side.
+function readByTestsOfTheCheck(graph: ImportGraph): (file: string) => boolean {
+  const imported = new Set(
+    [
+      "scripts/check/main.ts",
+      "scripts/heavy-command.ts",
+      "astro.config.ts",
+      ...testsOfTheCheck,
+    ].flatMap((entry) => graph.transitive(entry).files),
+  );
+  return (file) =>
+    imported.has(file) ||
+    sharedGlobalFiles.has(file) ||
+    file === "README.md" ||
+    tsconfigFilesIn([file]).length > 0 ||
+    !(file.endsWith(".md") || sitePrefixes.some((prefix) => file.startsWith(prefix)));
+}
+
+export function firstReadByTestsOfTheCheck(
+  root: string,
+  files: readonly string[],
+): string | undefined {
+  return files.find(readByTestsOfTheCheck(buildImportGraph(root, listRepoFiles(root))));
+}
+
 function isKnownAreaFile(file: string): boolean {
   return (
     sharedGlobalFiles.has(file) ||
@@ -183,6 +232,7 @@ export function computeTestKeys(root: string): {
     .update(hashFileList([...repoFiles, ...generatedTypes]))
     .digest("hex");
 
+  const readByTheCheck = readByTestsOfTheCheck(graph);
   const allNonTestFiles = repoFiles.filter((file) => !file.startsWith("tests/"));
   const workerAndMigrationsFiles = repoFiles.filter(
     (file) =>
@@ -260,6 +310,14 @@ export function computeTestKeys(root: string): {
               .update("\0targeted-check\0")
               .update(hashFileList([...extraEntries, ...extraDeps.files, ...testDeps.files]))
               .digest("hex");
+    } else if (testsOfTheCheck.includes(testFile)) {
+      digest = testDeps.unresolved
+        ? allReadableHash
+        : createHash("sha256")
+            .update(globalHash)
+            .update("\0tests-of-the-check\0")
+            .update(hashFileList(repoFiles.filter(readByTheCheck)))
+            .digest("hex");
     } else {
       // Fixture check tests (including `reporting`, `artifact-checks`, `valid-artifacts`,
       // `browser-verification`, `tests/stepping/*` which runs `--artifacts-only`, and any new test

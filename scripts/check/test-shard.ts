@@ -1,9 +1,11 @@
 import { closingBlock } from "../../src/check-failure.ts";
+import { verdictSince } from "./changes-since.ts";
 import { failureLines } from "./step.ts";
 import { vitest } from "./steps/vitest.ts";
+import { firstReadByTestsOfTheCheck, testsOfTheCheck } from "./vitest-partition.ts";
 
 // CI runs the tests on several machines at once, each running one shard. Seconds each slow file
-// took on a CI runner, so the shards end at about the same time. They decide only which shard runs
+// took on a CI runner when last timed, so the shards end at about the same time. They decide only which shard runs
 // a file: every test file is in exactly one, whether or not it is listed here.
 const slowFiles: Record<string, number> = {
   "tests/check/check-evidence.test.ts": 160,
@@ -42,11 +44,30 @@ function shardsOf(testFiles: string[], count: number): string[][] {
 
 const [index = 0, count = 0] = (process.argv[2] ?? "").split("/").map(Number);
 if (!(Number.isInteger(index) && Number.isInteger(count) && index >= 1 && index <= count)) {
-  console.error("Usage: node scripts/check/test-shard.ts <shard>/<shards>");
+  console.error("Usage: node scripts/check/test-shard.ts <shard>/<shards> [last passed commit]");
   process.exit(2);
 }
 
-const failures = await vitest.run(process.cwd(), (testFiles) => {
+// The tests of the check itself take the longest and test nothing of the site, so they run only when
+// the check changed since a commit that passed. That commit either ran them or left them out the same
+// way, so a change to the check can't slip through a run that skipped them.
+const lastPassed = process.argv[3] ?? "";
+const { affected, reason } =
+  lastPassed === ""
+    ? { affected: true, reason: "no passing run on this branch to compare with" }
+    : await verdictSince(
+        process.cwd(),
+        lastPassed,
+        (changed) => firstReadByTestsOfTheCheck(process.cwd(), changed),
+        "the site's or another test's, which the tests of the check don't read",
+      );
+console.log(`The tests of the check ${affected ? "run" : "are skipped"}: ${reason}`);
+if (!affected) for (const file of testsOfTheCheck) console.log(`  skipped ${file}`);
+
+const failures = await vitest.run(process.cwd(), (allTestFiles) => {
+  const testFiles = affected
+    ? allTestFiles
+    : allTestFiles.filter((file) => !testsOfTheCheck.includes(file));
   const files = shardsOf(testFiles, count)[index - 1] ?? [];
   console.log(`Running ${String(files.length)} of ${String(testFiles.length)} test files:`);
   for (const file of files) console.log(`  ${file}`);
