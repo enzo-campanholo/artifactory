@@ -181,6 +181,28 @@ describe("cached checks catch cross-project, nested-tsconfig, cross-file, global
   });
 
   it(
+    "re-runs the store tests when only their project's setup file changes",
+    async () => {
+      // The targeted run put every file back, so the warm pass's results hold for all but this.
+      const storeSetupFile = join(repo.root, "tests/store/page-per-test.ts");
+      try {
+        await writeFile(storeSetupFile, storeSetup("changed"));
+        const run = await repo.check();
+        expect(run.exitCode).toBe(1);
+        expect(
+          run.summary.some(
+            (line) =>
+              line.startsWith("tests/store/setup-probe.test.ts:") && line.includes("error vitest:"),
+          ),
+        ).toBe(true);
+      } finally {
+        await writeFile(storeSetupFile, storeSetup("clean"));
+      }
+    },
+    checkTimeout,
+  );
+
+  it(
     "re-lints files under a nested tsconfig when its compiler options change after a warm pass",
     async () => {
       const nestedTsconfig = join(repo.root, "tests/worker/tsconfig.json");
@@ -205,17 +227,12 @@ describe("cached checks catch cross-project, nested-tsconfig, cross-file, global
     checkTimeout,
   );
 
-  // Neither change reaches the other's step: Vitest keys the store tests by what they and the Astro
-  // config import, which leaves the global script out, and ESLint finds nothing wrong in the setup file.
   it(
-    "re-lints files when a global script without imports or exports augments a global type, and re-runs the store tests when only their project's setup file changes",
+    "re-lints files when a global script without imports or exports augments a global type",
     async () => {
-      // Every run before put its files back, so the warm pass's results hold for all but these.
       const scriptFile = join(repo.root, "src/global-url-deprecation.ts");
-      const storeSetupFile = join(repo.root, "tests/store/page-per-test.ts");
       try {
         await writeFile(scriptFile, "interface URL {\n  /** @deprecated */\n  href: string;\n}\n");
-        await writeFile(storeSetupFile, storeSetup("changed"));
         const run = await repo.check();
         expect(run.exitCode).toBe(1);
         expect(
@@ -225,15 +242,8 @@ describe("cached checks catch cross-project, nested-tsconfig, cross-file, global
               line.includes("error @typescript-eslint/no-deprecated:"),
           ),
         ).toBe(true);
-        expect(
-          run.summary.some(
-            (line) =>
-              line.startsWith("tests/store/setup-probe.test.ts:") && line.includes("error vitest:"),
-          ),
-        ).toBe(true);
       } finally {
         await rm(scriptFile, { force: true });
-        await writeFile(storeSetupFile, storeSetup("clean"));
       }
     },
     checkTimeout,

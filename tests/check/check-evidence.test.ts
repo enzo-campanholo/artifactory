@@ -203,11 +203,22 @@ describe("check evidence for a working tree", () => {
   );
 
   it(
-    "keeps success without Vitest unknown, naming the skipped tests",
+    "keeps success without Vitest unknown, naming the skipped tests, and lints and type-checks nothing again for a stylesheet",
     async () => {
-      const run = await repo.check(["--without-vitest"]);
+      const stylesheet = join(repo.root, "design-system/src/page.css");
+      const original = await readFile(stylesheet, "utf8");
+      await writeFile(stylesheet, `${original}\nbody {\n  margin: 0;\n}\n`);
+      const run = await repo
+        .check(["--without-vitest"])
+        .finally(() => writeFile(stylesheet, original));
       expect(run.summary).toEqual(["pnpm check: 0 failures"]);
       expect(run.output).toContain("pnpm check: skipped Vitest: --without-vitest");
+      for (const step of ["astro check", "tsc", "ESLint"]) {
+        expect(run.output).toContain(
+          `pnpm check: ${step} passed (not run again: nothing it reads changed since it last passed)`,
+        );
+      }
+      expect(run.output).toMatch(/^pnpm check: Prettier passed \(\d+\.\d+s\)$/m);
       const observed = await evidence(repo);
       expect(observed.report).toMatchObject({ scope: "without-vitest", exitCode: 0 });
       expect(observed.status.check.applicability).toBe("unknown");

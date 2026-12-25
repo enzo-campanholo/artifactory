@@ -103,17 +103,23 @@ const sitePrefixes = [
   ...pathsUnreadByTests,
 ];
 
-// Whether the tests of the check depend on a file: the check's scripts, the configs, the lockfile and
-// the workflow, and whatever the check or those tests import from the site's side. Besides those, the
-// check only loads files by a computed path to run an artifact's custom build.
+// Whether the tests of the check depend on a file: the check's scripts, the configs wherever they are,
+// the lockfile and the workflow, the README.md one of those tests edits, and whatever the check, its
+// build or those tests import from the site's side.
 function readByTestsOfTheCheck(graph: ImportGraph): (file: string) => boolean {
   const imported = new Set(
-    ["scripts/check/main.ts", "scripts/heavy-command.ts", ...testsOfTheCheck].flatMap(
-      (entry) => graph.transitive(entry).files,
-    ),
+    [
+      "scripts/check/main.ts",
+      "scripts/heavy-command.ts",
+      "astro.config.ts",
+      ...testsOfTheCheck,
+    ].flatMap((entry) => graph.transitive(entry).files),
   );
   return (file) =>
     imported.has(file) ||
+    sharedGlobalFiles.has(file) ||
+    file === "README.md" ||
+    tsconfigFilesIn([file]).length > 0 ||
     !(file.endsWith(".md") || sitePrefixes.some((prefix) => file.startsWith(prefix)));
 }
 

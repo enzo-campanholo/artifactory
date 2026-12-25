@@ -23,10 +23,13 @@ Blocked by: 02
 | Test | What happened | Covered by |
 | --- | --- | --- |
 | `artifact-failures`: a repo whose only failure is an artifact's math | removed | the same line in `reporting.test.ts`, which now also asserts that no question manifest, build ID or public paths manifest is left |
-| `check-evidence`: runs a step again only once a file it reads has changed | removed, two full checks | "not run again" for `astro check`, `tsc` and ESLint is now asserted in the `--last-passed` test's own run; a changed file running its step again is `check-caches`; a failure never taken for a pass is `artifact-checks` |
+| `check-evidence`: runs a step again only once a file it reads has changed | removed, two full checks | "not run again" for `astro check`, `tsc` and ESLint is now asserted in the `--last-passed` test's run and, after a stylesheet change, in the `--without-vitest` one; a changed file running its step again is `check-caches`; a failure never taken for a pass is `artifact-checks` |
 | `check-evidence`: keeps artifact-only success qualified | moved | `empty-library.test.ts`, which already runs a passing `--artifacts-only` check |
-| `check-caches`: the store's setup file, and the global script | one check run instead of two | both assertions kept; neither change reaches the other's step |
 
-Left alone: breaking the `checks` and the `jobs` evidence folders in one run, which would lose the proof that a check's evidence survives a broken jobs folder; and the nested tsconfig test, whose failure could hide the global script's.
+Left alone: the store's setup file and the global script in one run of `check-caches`, where the script would change Vitest's key as a whole and hide a setup file it had stopped reading; breaking the `checks` and the `jobs` evidence folders in one run, which would lose the proof that a check's evidence survives a broken jobs folder; and the nested tsconfig test, whose failure could hide the global script's.
 
-**The tests of the check** are left out of a CI run only when every file changed since the last commit that passed on the branch is the site's or another test's. Anything not on that list runs them, a new kind of file included, and so does a site file the check imports. That last commit either ran them or left them out by the same rule, so a change to the check is always tested before a run can pass. Of the last 150 commits on `main`, 79 changed platform files, and 43 of those would have left them out.
+**The tests of the check** are left out of a CI run only when every file changed since the last commit that passed on the branch is the site's or another test's. Anything not on that list runs them, a new kind of file included, and so does a site file the check or its build imports. That last commit either ran them or left them out by the same rule, so a change to the check is always tested before a run can pass. Of the last 150 commits on `main`, 79 changed platform files, and 38 of those would have left them out.
+
+### 2026-12-24: review
+
+An independent review of the first version found no way for a change under `scripts/` to go untested, and these gaps, all closed: `worker/tsconfig.json` and `design-system/package.json` were not on the list, though a local run counts them; nor was what `astro.config.ts` imports, nor the `README.md` one of the tests edits; nothing asserted any more that a stylesheet change leaves the type checks alone; and the shared run in `check-caches` could hide a fault, so its two tests have their own runs again.
