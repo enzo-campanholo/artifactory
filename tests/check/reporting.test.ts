@@ -138,6 +138,12 @@ describe("a repo with an artifact whose math fails, unformatted platform code, a
     expect(run.output).toContain("pnpm check: ESLint passed");
   });
 
+  it("leaves no question manifest, no build ID and no public paths manifest when the build fails", () => {
+    for (const file of ["question-manifest.json", "build-id.json", "public-paths.json"]) {
+      expect(existsSync(join(repo.root, "dist-worker", file)), file).toBe(false);
+    }
+  });
+
   it("checks Astro pages against integration-provided types after the build fails", () => {
     expect(run.summary).toContain(
       "src/pages/404.astro:2:7 error TS2322: Type 'string' is not assignable to type 'number'. (artifact skill: Platform changes)",
