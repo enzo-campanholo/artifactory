@@ -19,7 +19,8 @@ const holdUntilReleased = `
 // Whether this machine's user manager can start a scope, as on a systemd desktop; CI's runner can't.
 const userScopes = (() => {
   try {
-    execFileSync("systemd-run", ["--user", "--scope", "--quiet", "true"], { stdio: "ignore" });
+    const probe = ["--user", "--scope", "--quiet", "--expand-environment=no", "true"];
+    execFileSync("systemd-run", probe, { stdio: "ignore" });
     return true;
   } catch {
     return false;
