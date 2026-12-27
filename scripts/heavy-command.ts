@@ -252,7 +252,15 @@ recordJob();
 // job that outgrows it dies alone (exit 137). `--scope` runs the command in this process's child,
 // so its PID is the one the slot records. Where no user manager can start a scope, as on CI, the
 // command runs here.
-const heavySlice = ["--user", "--scope", "--quiet", "--collect", "--slice=artifactory-heavy.slice"];
+const heavySlice = [
+  "--user",
+  "--scope",
+  "--quiet",
+  "--collect",
+  "--slice=artifactory-heavy.slice",
+  // systemd would otherwise fill in the command's own `$` words, `${status}` included.
+  "--expand-environment=no",
+];
 function userScopes(): boolean {
   try {
     execFileSync("systemd-run", [...heavySlice, "true"], { stdio: "ignore" });

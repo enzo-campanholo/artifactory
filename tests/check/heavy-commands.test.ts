@@ -311,6 +311,19 @@ describe("heavy commands in one repo", () => {
     }
   }, 60_000);
 
+  it("hands a command its own words, a shell's variables included, so a failure read from one is kept", async () => {
+    const run = await repo.run("node", [
+      "scripts/heavy-command.ts",
+      "sh",
+      "-c",
+      'status=0; (exit 7) || status=$?; echo "status ${status} of $1"; exit ${status}',
+      "sh",
+      "${HOME}",
+    ]);
+    expect(run.exitCode).toBe(7);
+    expect(run.output).toContain("status 7 of ${HOME}");
+  }, 30_000);
+
   it("preserves signal exits and retains only twenty terminal jobs", async () => {
     for (let index = 0; index < 21; index++) {
       const run = await runHeavy(
