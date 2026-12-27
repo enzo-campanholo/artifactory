@@ -103,15 +103,18 @@ const sitePrefixes = [
   ...pathsUnreadByTests,
 ];
 
-// Whether the tests of the check depend on a file: the check's scripts, the configs wherever they are,
-// the lockfile and the workflow, the README.md one of those tests edits, and whatever the check, its
-// build or those tests import from the site's side.
+// Whether the tests of the check depend on a file: the check's scripts, the root's configs and every
+// tsconfig, the lockfile and the workflow, the README.md one of those tests edits, and whatever the
+// check, its build or those tests import from the site's side. No import leads to the content config,
+// which Astro loads by its name, nor to the setup file every fixture repo gets a copy of.
 function readByTestsOfTheCheck(graph: ImportGraph): (file: string) => boolean {
   const imported = new Set(
     [
       "scripts/check/main.ts",
       "scripts/heavy-command.ts",
       "astro.config.ts",
+      "src/content.config.ts",
+      "tests/store/page-per-test.ts",
       ...testsOfTheCheck,
     ].flatMap((entry) => graph.transitive(entry).files),
   );

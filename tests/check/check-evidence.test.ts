@@ -1,8 +1,9 @@
 import { existsSync } from "node:fs";
 import { chmod, mkdir, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { prettier } from "../../scripts/check/steps/prettier.ts";
 import { evidence, statusOf, type CheckEvidence, type LocalStatus } from "./evidence.ts";
 import {
   checkTimeout,
@@ -22,6 +23,14 @@ async function reportOnceStarted(checks: string, isNew: (name: string) => boolea
     if (report !== undefined) return report;
     await sleep(50);
   }
+}
+
+// Any will do, so these tests don't depend on what the design system calls its files.
+async function someStylesheet(repo: FixtureRepo): Promise<string> {
+  const folder = join(repo.root, "design-system/src");
+  const name = (await readdir(folder)).sort().find((file) => file.endsWith(".css"));
+  if (name === undefined) throw new Error(`no stylesheet in ${folder}`);
+  return join(folder, name);
 }
 
 describe("check evidence for a working tree", () => {
@@ -205,7 +214,7 @@ describe("check evidence for a working tree", () => {
   it(
     "keeps success without Vitest unknown, naming the skipped tests, and lints and type-checks nothing again for a stylesheet",
     async () => {
-      const stylesheet = join(repo.root, "design-system/src/page.css");
+      const stylesheet = await someStylesheet(repo);
       const original = await readFile(stylesheet, "utf8");
       await writeFile(stylesheet, `${original}\nbody {\n  margin: 0;\n}\n`);
       const run = await repo
@@ -223,6 +232,25 @@ describe("check evidence for a working tree", () => {
       expect(observed.report).toMatchObject({ scope: "without-vitest", exitCode: 0 });
       expect(observed.status.check.applicability).toBe("unknown");
       expect(observed.status.check.lastPassedRun).toBeNull();
+    },
+    checkTimeout,
+  );
+
+  it(
+    "reports an unformatted file again for as long as it stays unformatted, whatever Prettier's cache holds",
+    async () => {
+      const stylesheet = await someStylesheet(repo);
+      const original = await readFile(stylesheet, "utf8");
+      try {
+        expect(await prettier.run(repo.root)).toEqual([]);
+        await writeFile(stylesheet, `${original}\nbody{margin:0}\n`);
+        const first = await prettier.run(repo.root);
+        expect(first).toHaveLength(1);
+        expect(JSON.stringify(first)).toContain(relative(repo.root, stylesheet));
+        expect(await prettier.run(repo.root)).toEqual(first);
+      } finally {
+        await writeFile(stylesheet, original);
+      }
     },
     checkTimeout,
   );
