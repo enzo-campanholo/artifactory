@@ -185,7 +185,10 @@ function take(): boolean {
 async function takeMachineTurn(): Promise<void> {
   const { CI, HEAVY_COMMANDS_LOCK, VITEST, XDG_RUNTIME_DIR } = process.env;
   const usual =
-    CI === undefined && VITEST === undefined && XDG_RUNTIME_DIR !== undefined
+    CI === undefined &&
+    VITEST === undefined &&
+    XDG_RUNTIME_DIR !== undefined &&
+    XDG_RUNTIME_DIR !== ""
       ? join(XDG_RUNTIME_DIR, "heavy-commands.lock")
       : undefined;
   const path = HEAVY_COMMANDS_LOCK ?? usual;

@@ -219,19 +219,24 @@ describe("heavy commands in one repo", () => {
       spawnSync("flock", ["3"], { stdio: ["ignore", "ignore", "ignore", otherProject] });
       expect(isFree()).toBe(false);
 
-      const waiting = runHeavy(
-        `const left = require("node:child_process").spawn("sleep", ["60"], { detached: true, stdio: "ignore" });
-        left.unref();
-        require("node:fs").writeFileSync("left", String(left.pid));
-        process.exit(require("node:child_process").spawnSync("flock", ["--nonblock", ${JSON.stringify(lock)}, "true"]).status === 1 ? 5 : 6);`,
-        turn,
-      );
+      // A shell passes on every file it has open, which Node doesn't, so the process this one leaves
+      // behind would keep the lock if the command had it.
+      const waiting = repo.run("env", [
+        ...turn,
+        "node",
+        "scripts/heavy-command.ts",
+        "sh",
+        "-c",
+        'sleep 60 >/dev/null 2>&1 </dev/null & echo $! > left; flock --nonblock "$0" true && exit 6; exit 5',
+        lock,
+      ]);
       await waitForQueued(false);
       await sleep(750);
       expect(existsSync(join(repo.root, "left"))).toBe(false);
       closeSync(otherProject);
       const run = await waiting;
       const left = Number(await readFile(join(repo.root, "left"), "utf8"));
+      expect(left).toBeGreaterThan(0);
       try {
         // Held while it ran, which is what 5 says, and free now, with what it left behind still there.
         expect(run.exitCode).toBe(5);
