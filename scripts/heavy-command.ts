@@ -1,6 +1,7 @@
 import { execFileSync, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { linkSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { once } from "node:events";
+import { linkSync, mkdtempSync, openSync, rmSync, writeFileSync } from "node:fs";
 import { constants, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -175,6 +176,45 @@ function take(): boolean {
   }
 }
 
+// Other projects' heavy commands on this machine take a turn on the same lock file, since two at once
+// outgrow its memory. It comes after this repo's queue, never before, so no two commands wait for each
+// other. `flock` locks the file as this process has it open and ends; the lock then lasts until this
+// process does, and nothing the command starts or leaves behind can keep it. A job inside another, like a
+// fixture repo's check, already has its turn. A CI machine has one project, and there, as when Vitest is
+// run on its own, the fixture repos' commands aren't inside a job and would only wait for each other.
+async function takeMachineTurn(): Promise<void> {
+  const { CI, HEAVY_COMMANDS_LOCK, VITEST, XDG_RUNTIME_DIR } = process.env;
+  const usual =
+    CI === undefined && VITEST === undefined && XDG_RUNTIME_DIR !== undefined
+      ? join(XDG_RUNTIME_DIR, "heavy-commands.lock")
+      : undefined;
+  const path = HEAVY_COMMANDS_LOCK ?? usual;
+  if (path === undefined || inherited.length > 0) return;
+  try {
+    const lock = openSync(path, "a");
+    const flock = async (...options: string[]): Promise<number | null> => {
+      const locking = spawn("flock", [...options, "3"], {
+        stdio: ["ignore", "ignore", "ignore", lock],
+      });
+      const [code] = (await once(locking, "exit")) as [number | null];
+      return code;
+    };
+    let code = await flock("--nonblock");
+    if (code === 1) {
+      console.error(
+        `Waiting to run ${me.command}: another project's heavy command is running on this machine. This command hasn't started; it starts once that one ends.`,
+      );
+      waited = true;
+      code = await flock();
+    }
+    if (code !== 0) throw new Error(`flock exited with ${String(code)}`);
+  } catch (error) {
+    console.error(
+      `scripts/heavy: takes no turn with other projects: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+}
+
 let waited = false;
 while (!take()) {
   const holder = readQueue(slot).holder;
@@ -197,6 +237,7 @@ while (!take()) {
 process.on("exit", () => {
   if (readQueue(slot).holder?.processes[0]?.pid === process.pid) rmSync(slot, { force: true });
 });
+await takeMachineTurn();
 if (waited) console.error(`Starting ${me.command}.`);
 job.state = "running";
 job.startedAt = new Date().toISOString();
@@ -242,26 +283,12 @@ const env = {
   ARTIFACTORY_HEAVY_QUEUES: JSON.stringify([...inherited, slot]),
   ARTIFACTORY_HEAVY_JOB_ID: id,
 };
-// Other projects' heavy commands on this machine take a turn on the same lock file, since two at once
-// outgrow its memory. It comes after this repo's queue, never before, so no two commands wait for
-// each other, and a job inside another, like a fixture repo's check, already has its turn. A CI machine has one
-// project, and its fixture checks aren't inside another job, so they would only wait for each other. `exec`
-// keeps the PID the slot records and passes signals on; the kernel frees the lock when the job ends.
-const inTurn = [
-  "-c",
-  'exec 9>>"$0"; flock -n 9 || { echo "Waiting for another project\'s heavy command on this machine." >&2; flock 9; }; exec "$@"',
-];
-const machineLock = join(process.env.XDG_RUNTIME_DIR ?? "", "heavy-commands.lock");
-const takesTurn =
-  inherited.length === 0 &&
-  process.env.XDG_RUNTIME_DIR !== undefined &&
-  process.env.CI === undefined;
-const scoped = ["systemd-run", ...heavySlice, "-p", "MemoryMax=4G", "--", command, ...args];
-const child = !userScopes()
-  ? spawn(command, args, { stdio: "inherit", env })
-  : takesTurn
-    ? spawn("bash", [...inTurn, machineLock, ...scoped], { stdio: "inherit", env })
-    : spawn("systemd-run", scoped.slice(1), { stdio: "inherit", env });
+const child = userScopes()
+  ? spawn("systemd-run", [...heavySlice, "-p", "MemoryMax=4G", "--", command, ...args], {
+      stdio: "inherit",
+      env,
+    })
+  : spawn(command, args, { stdio: "inherit", env });
 if (child.pid !== undefined) {
   me.processes.push({ pid: child.pid, startTime: startTimeOf(child.pid) });
   atomicJson(slot, me);

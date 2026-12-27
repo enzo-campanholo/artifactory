@@ -1,6 +1,6 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync } from "node:fs";
+import { closeSync, existsSync, openSync } from "node:fs";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -25,6 +25,8 @@ const userScopes = (() => {
     return false;
   }
 })();
+
+const flockInstalled = spawnSync("flock", ["--version"]).status === 0;
 
 interface Holding {
   turn: number;
@@ -206,6 +208,46 @@ describe("heavy commands in one repo", () => {
       await independent.remove();
     }
   }, 60_000);
+
+  it.runIf(flockInstalled)(
+    "waits for another project's turn on the machine's lock file, keeps its exit code, and leaves the lock free though a process it started lives on",
+    async () => {
+      const lock = join(repo.root, "machine.lock");
+      const isFree = () => spawnSync("flock", ["--nonblock", lock, "true"]).status === 0;
+      const turn = [`HEAVY_COMMANDS_LOCK=${lock}`, "ARTIFACTORY_HEAVY_QUEUES=[]"];
+      const otherProject = openSync(lock, "a");
+      spawnSync("flock", ["3"], { stdio: ["ignore", "ignore", "ignore", otherProject] });
+      expect(isFree()).toBe(false);
+
+      const waiting = runHeavy(
+        `const left = require("node:child_process").spawn("sleep", ["60"], { detached: true, stdio: "ignore" });
+        left.unref();
+        require("node:fs").writeFileSync("left", String(left.pid));
+        process.exit(require("node:child_process").spawnSync("flock", ["--nonblock", ${JSON.stringify(lock)}, "true"]).status === 1 ? 5 : 6);`,
+        turn,
+      );
+      await waitForQueued(false);
+      await sleep(750);
+      expect(existsSync(join(repo.root, "left"))).toBe(false);
+      closeSync(otherProject);
+      const run = await waiting;
+      const left = Number(await readFile(join(repo.root, "left"), "utf8"));
+      try {
+        // Held while it ran, which is what 5 says, and free now, with what it left behind still there.
+        expect(run.exitCode).toBe(5);
+        expect(run.output).toContain("another project's heavy command is running on this machine.");
+        expect(() => process.kill(left, 0)).not.toThrow();
+        expect(isFree()).toBe(true);
+      } finally {
+        process.kill(left, "SIGKILL");
+      }
+
+      const alone = await runHeavy("process.exit(0)", turn);
+      expect(alone.exitCode).toBe(0);
+      expect(alone.output).not.toContain("Waiting to run");
+    },
+    30_000,
+  );
 
   it("reports absent, corrupt and PID-reused evidence conservatively without repairing it", async () => {
     const fresh = await createFixtureRepo({});
