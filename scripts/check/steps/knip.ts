@@ -21,7 +21,6 @@ export const knip: Step = {
   name: "knip",
   reads: (file) =>
     !file.endsWith(".md") &&
-    !file.startsWith(".scratch/") &&
     (isCode(file) ||
       /\.(mdx|css|jsonc|ya?ml)$/.test(file) ||
       file.startsWith(".github/") ||

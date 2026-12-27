@@ -3,7 +3,7 @@ import { parseArgs } from "node:util";
 import { closingBlock, formatFailure, type Failure } from "../../src/check-failure.ts";
 import { testsVerdictSince } from "./changes-since.ts";
 import { beginCheck } from "./provenance.ts";
-import type { Step } from "./step.ts";
+import { failureLines, type Step } from "./step.ts";
 import { artifactChecks } from "./steps/artifact-checks.ts";
 import { artifactPages } from "./steps/artifact-pages.ts";
 import { artifactTypes } from "./steps/artifact-types.ts";
@@ -22,17 +22,29 @@ import { inputsOf, passedWith, rememberPass } from "./unchanged-inputs.ts";
 
 const root = process.cwd();
 const options = parseArgs({
-  options: { "last-passed": { type: "string" }, "artifacts-only": { type: "boolean" } },
+  options: {
+    "last-passed": { type: "string" },
+    "artifacts-only": { type: "boolean" },
+    "without-vitest": { type: "boolean" },
+  },
 }).values;
-if (options["artifacts-only"] && options["last-passed"] !== undefined) {
-  console.error("pnpm check: --artifacts-only cannot be combined with --last-passed");
-  console.error("Usage: pnpm check [--last-passed <sha>] | pnpm check --artifacts-only");
+const [scopeOption, otherScopeOption] = (
+  ["artifacts-only", "last-passed", "without-vitest"] as const
+).filter((name) => options[name] !== undefined);
+if (otherScopeOption !== undefined) {
+  console.error(
+    `pnpm check: --${String(scopeOption)} cannot be combined with --${otherScopeOption}`,
+  );
+  console.error(
+    "Usage: pnpm check [--last-passed <sha>] | pnpm check --artifacts-only | pnpm check --without-vitest",
+  );
   process.exit(2);
 }
 
 const provenance = beginCheck({
   artifactsOnly: options["artifacts-only"] ?? false,
   lastPassed: options["last-passed"] ?? null,
+  withoutVitest: options["without-vitest"] ?? false,
 });
 
 if (options["artifacts-only"]) {
@@ -119,21 +131,13 @@ function skip(steps: Step[], reason: string): Step[] {
 // A commit that passed already ran these tests, and they can't give a different result unless a
 // file they read has changed since.
 async function vitestIfTestsAffected(): Promise<Step[]> {
+  if (options["without-vitest"]) return skip([vitest], "--without-vitest");
   const lastPassed = options["last-passed"];
   if (lastPassed === undefined) return [vitest];
   const { affected, reason } = await testsVerdictSince(root, lastPassed);
   if (!affected) return skip([vitest], reason);
   console.log(`pnpm check: running Vitest: ${reason}`);
   return [vitest];
-}
-
-function byPosition(a: Failure, b: Failure): number {
-  return (
-    a.file.localeCompare(b.file) ||
-    a.line - b.line ||
-    a.column - b.column ||
-    formatFailure(a).localeCompare(formatFailure(b))
-  );
 }
 
 qualifyScope();
@@ -187,7 +191,7 @@ const heavySteps: Step[] = [
 const phase3Failures = await runInTurn(heavySteps);
 
 const failures = [...buildFailures, ...preBuildFailures, ...phase2Failures, ...phase3Failures];
-const lines = [...new Set(failures.sort(byPosition).map(formatFailure))];
+const lines = failureLines(failures);
 
 qualifyScope();
 process.exitCode = lines.length === 0 ? 0 : 1;

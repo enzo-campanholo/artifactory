@@ -20,14 +20,20 @@ interface StepResult {
   reason: string | null;
 }
 
+interface CheckOptions {
+  artifactsOnly: boolean;
+  lastPassed: string | null;
+  withoutVitest: boolean;
+}
+
 interface CheckReport {
   schemaVersion: 1;
   runId: string;
   checkout: string;
   head: string | null;
-  options: { artifactsOnly: boolean; lastPassed: string | null };
+  options: CheckOptions;
   comparedWith: string | null;
-  scope: "full" | "artifacts-only" | "last-passed";
+  scope: "full" | "artifacts-only" | "last-passed" | "without-vitest";
   startedAt: string;
   endedAt: string | null;
   steps: StepResult[];
@@ -81,7 +87,13 @@ export function gitHead(): string | null {
   return commitOf("HEAD");
 }
 
-export function beginCheck(options: { artifactsOnly: boolean; lastPassed: string | null }) {
+function scopeOf({ artifactsOnly, lastPassed, withoutVitest }: CheckOptions): CheckReport["scope"] {
+  if (artifactsOnly) return "artifacts-only";
+  if (withoutVitest) return "without-vitest";
+  return lastPassed === null ? "full" : "last-passed";
+}
+
+export function beginCheck(options: CheckOptions) {
   const { checkout, directory } = checkoutState();
   const runId = process.env.ARTIFACTORY_HEAVY_JOB_ID ?? randomUUID();
   const path = join(directory, "checks", `${runId}.json`);
@@ -92,11 +104,7 @@ export function beginCheck(options: { artifactsOnly: boolean; lastPassed: string
     head: gitHead(),
     options,
     comparedWith: options.lastPassed === null ? null : commitOf(options.lastPassed),
-    scope: options.artifactsOnly
-      ? "artifacts-only"
-      : options.lastPassed === null
-        ? "full"
-        : "last-passed",
+    scope: scopeOf(options),
     startedAt: new Date().toISOString(),
     endedAt: null,
     steps: [],
