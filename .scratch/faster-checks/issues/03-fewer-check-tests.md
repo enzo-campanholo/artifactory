@@ -28,7 +28,7 @@ Blocked by: 02
 
 Left alone: the store's setup file and the global script in one run of `check-caches`, where the script would change Vitest's key as a whole and hide a setup file it had stopped reading; breaking the `checks` and the `jobs` evidence folders in one run, which would lose the proof that a check's evidence survives a broken jobs folder; and the nested tsconfig test, whose failure could hide the global script's.
 
-**The tests of the check** are left out of a CI run only when every file changed since the last commit that passed on the branch is the site's or another test's. Anything not on that list runs them, a new kind of file included, and so does a site file the check or its build imports. That last commit either ran them or left them out by the same rule, so a change to the check is always tested before a run can pass. Of the last 150 commits on `main`, 79 changed platform files, and 38 of those would have left them out.
+**The tests of the check** are left out of a CI run only when every file changed since the last commit that passed on the branch is the site's or another test's. Anything not on that list runs them, a new kind of file included, and so does a site file the check or its build imports. That last commit either ran them or left them out by the same rule, so a change to the check is always tested before a run can pass. Of the last 150 commits on `main`, 79 changed platform files, and 42 of those would have left them out (first given as 38; counted again on 2026-12-26, before and after the second review's fixes).
 
 ### 2026-12-24: review
 
@@ -44,3 +44,7 @@ Whole CI runs, on the same runners as ticket 02, which vary by up to half.
 | Only the site or other tests changed | the same | 112 s, one run |
 
 604 tests passed before and 603 after, as two went, one was added and one moved. With a broken check on a branch, a push that changed only the site still ran the tests of the check and stayed red.
+
+### 2026-12-26: second review
+
+A second independent review, of the fixes above, found no way for a change under `scripts/`, in a root config, in the lockfile or in the workflow to go untested. Its two gaps in this ticket are closed: `src/content.config.ts` with what it imports, which Astro loads by name, and `tests/store/page-per-test.ts`, which every fixture repo gets a copy of, now count as the check's; and nothing proved any more that Prettier fails twice on the same unformatted file, which its own cache could hide, so `check-evidence` runs that step on its own to show it. The stylesheet those tests edit is now whichever the design system has, so renaming one can't break them.
