@@ -1,6 +1,7 @@
 import { execFileSync, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { linkSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { once } from "node:events";
+import { linkSync, mkdtempSync, openSync, rmSync, writeFileSync } from "node:fs";
 import { constants, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -175,6 +176,48 @@ function take(): boolean {
   }
 }
 
+// Other projects' heavy commands on this machine take a turn on the same lock file, since two at once
+// outgrow its memory. It comes after this repo's queue, never before, so no two commands wait for each
+// other. `flock` locks the file as this process has it open and ends; the lock then lasts until this
+// process does, and nothing the command starts or leaves behind can keep it. A job inside another, like a
+// fixture repo's check, already has its turn. A CI machine has one project, and there, as when Vitest is
+// run on its own, the fixture repos' commands aren't inside a job and would only wait for each other.
+async function takeMachineTurn(): Promise<void> {
+  const { CI, HEAVY_COMMANDS_LOCK, VITEST, XDG_RUNTIME_DIR } = process.env;
+  const usual =
+    CI === undefined &&
+    VITEST === undefined &&
+    XDG_RUNTIME_DIR !== undefined &&
+    XDG_RUNTIME_DIR !== ""
+      ? join(XDG_RUNTIME_DIR, "heavy-commands.lock")
+      : undefined;
+  const path = HEAVY_COMMANDS_LOCK ?? usual;
+  if (path === undefined || inherited.length > 0) return;
+  try {
+    const lock = openSync(path, "a");
+    const flock = async (...options: string[]): Promise<number | null> => {
+      const locking = spawn("flock", [...options, "3"], {
+        stdio: ["ignore", "ignore", "ignore", lock],
+      });
+      const [code] = (await once(locking, "exit")) as [number | null];
+      return code;
+    };
+    let code = await flock("--nonblock");
+    if (code === 1) {
+      console.error(
+        `Waiting to run ${me.command}: another project's heavy command is running on this machine. This command hasn't started; it starts once that one ends.`,
+      );
+      waited = true;
+      code = await flock();
+    }
+    if (code !== 0) throw new Error(`flock exited with ${String(code)}`);
+  } catch (error) {
+    console.error(
+      `scripts/heavy: takes no turn with other projects: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+}
+
 let waited = false;
 while (!take()) {
   const holder = readQueue(slot).holder;
@@ -197,6 +240,7 @@ while (!take()) {
 process.on("exit", () => {
   if (readQueue(slot).holder?.processes[0]?.pid === process.pid) rmSync(slot, { force: true });
 });
+await takeMachineTurn();
 if (waited) console.error(`Starting ${me.command}.`);
 job.state = "running";
 job.startedAt = new Date().toISOString();
@@ -208,7 +252,15 @@ recordJob();
 // job that outgrows it dies alone (exit 137). `--scope` runs the command in this process's child,
 // so its PID is the one the slot records. Where no user manager can start a scope, as on CI, the
 // command runs here.
-const heavySlice = ["--user", "--scope", "--quiet", "--collect", "--slice=artifactory-heavy.slice"];
+const heavySlice = [
+  "--user",
+  "--scope",
+  "--quiet",
+  "--collect",
+  "--slice=artifactory-heavy.slice",
+  // systemd would otherwise fill in the command's own `$` words, `${status}` included.
+  "--expand-environment=no",
+];
 function userScopes(): boolean {
   try {
     execFileSync("systemd-run", [...heavySlice, "true"], { stdio: "ignore" });

@@ -25,13 +25,14 @@ fi
 
 echo 1000 > /proc/self/oom_score_adj 2> /dev/null || true
 
+# systemd would otherwise fill in the command's own `$` words, `${status}` included.
 has_user_scope() {
-  systemd-run --user --scope --quiet true 2> /dev/null
+  systemd-run --user --scope --quiet --expand-environment=no true 2> /dev/null
 }
 
 run_in_scope() {
   if has_user_scope; then
-    systemd-run --user --scope --quiet --collect --slice=artifactory-heavy.slice -p MemoryMax=4G "$@"
+    systemd-run --user --scope --quiet --collect --expand-environment=no --slice=artifactory-heavy.slice -p MemoryMax=4G "$@"
   else
     "$@"
   fi
@@ -39,7 +40,7 @@ run_in_scope() {
 
 exec_in_scope() {
   if has_user_scope; then
-    exec systemd-run --user --scope --quiet --collect --slice=artifactory-heavy.slice -p MemoryMax=4G "$@"
+    exec systemd-run --user --scope --quiet --collect --expand-environment=no --slice=artifactory-heavy.slice -p MemoryMax=4G "$@"
   fi
   exec "$@"
 }

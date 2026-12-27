@@ -38,8 +38,9 @@ export default {
         "question-manifest",
         "wrangler",
       ],
-      // scripts/heavy-command.ts starts its command through the machine's own systemd, not a package.
-      ignoreBinaries: ["systemd-run"],
+      // scripts/heavy-command.ts takes its turn and starts its command through the machine's own
+      // flock and systemd, not packages.
+      ignoreBinaries: ["flock", "systemd-run"],
     },
     "design-system": {
       // The catalog integration injects these pages as routes, and a Stage loads its build by name,
