@@ -11,3 +11,6 @@ overrides:
   katex: 0.18.10
   # svgo, under astro, asks for css-what 6, and the fix was not backported below 8.1.
   "css-what@<8.1.0": 8.1.0
+  # css-select 6, under svgo, asks for domutils 3. css-select 7 is the first to take domutils 4, which
+  # fixes GHSA-42h4-gpjh-8xhf and GHSA-67qx-9g9r-35qr.
+  "css-select@<7.0.0": 7.0.0

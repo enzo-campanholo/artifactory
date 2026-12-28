@@ -61,10 +61,10 @@
     "./transport": "./src/transport.ts"
   },
   "peerDependencies": {
-    "astro": "7.5.2"
+    "astro": "7.5.3"
   },
   "devDependencies": {
-    "astro": "7.5.2"
+    "astro": "7.5.3"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "5.3.1",
