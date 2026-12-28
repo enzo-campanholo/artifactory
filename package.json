@@ -34,7 +34,7 @@
   },
   "devDependencies": {
     "@astrojs/check": "0.9.12",
-    "@astrojs/language-server": "2.17.5",
+    "@astrojs/language-server": "2.17.4",
     "@cloudflare/vitest-plugin": "1.13.2",
     "@cloudflare/workers-types": "5.20261217.1",
     "@eslint/js": "10.0.1",
@@ -42,7 +42,7 @@
     "@puppeteer/browsers": "3.3.3",
     "@types/node": "22.20.8",
     "@vitest/eslint-plugin": "1.6.28",
-    "@volar/kit": "2.4.36",
+    "@volar/kit": "2.4.35",
     "eslint": "10.17.0",
     "eslint-plugin-astro": "3.2.3",
     "eslint-plugin-sonarjs": "4.2.3",
